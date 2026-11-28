@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Host-independent chat core: contracts, settings, sessions, permissions, model client, and agent loop.
+       It has no Visual Studio references so the tests can run on modern .NET without an IDE. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <RootNamespace>AigentStudio.Core</RootNamespace>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <!-- Visual Studio 17.14 loads System.Text.Json 10.x and redirects every 10.0.0.0 reference to its own copy,
+       so the VSIX does not ship this assembly. -->
+  <ItemGroup>
+    <PackageReference Include="System.Text.Json" Version="10.0.5" />
+  </ItemGroup>
+
+  <!-- MCP client. Version 1.2.0 depends on the 10.0.5 System.* and Microsoft.Extensions.*.Abstractions packages,
+       whose assemblies Visual Studio 17.14 redirects to its own copies; a newer SDK would need versions VS does not redirect. -->
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol.Core" Version="1.2.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AigentStudio.Core.Tests" />
+  </ItemGroup>
+
+</Project>

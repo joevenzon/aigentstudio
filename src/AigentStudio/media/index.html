@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'self'; script-src 'self';">
+  <link rel="stylesheet" href="styles.css">
+  <title>Aigent Chat</title>
+</head>
+<body>
+  <div id="app">
+    <header>
+      <div class="brand"><span class="brand-mark" aria-hidden="true">A</span><strong>Aigent</strong></div>
+      <nav aria-label="Chat actions">
+        <button id="newButton" class="icon-button" title="New chat" aria-label="New chat">＋</button>
+        <button id="settingsButton" class="icon-button" title="Settings" aria-label="Settings">⚙</button>
+      </nav>
+    </header>
+    <div id="notice" role="status" hidden><span id="noticeText"></span><button id="dismissNotice" class="icon-button" aria-label="Dismiss">×</button></div>
+    <div id="configProblems" class="error" role="status" hidden></div>
+
+    <section id="settings" hidden aria-label="Settings">
+      <div class="section-heading"><h2>Settings</h2><button id="closeSettings" class="quiet">Close</button></div>
+      <p id="extensionVersion" class="muted small"></p>
+      <p class="hint">Changes save automatically. <button id="openSettingsFile" type="button" class="link-button">Open settings.json</button></p>
+      <form id="settingsForm">
+        <h3>Model profiles</h3>
+        <label>Default for new chats<select name="defaultProfileId" id="defaultProfileId"></select></label>
+        <div class="profile-actions"><label>Edit profile<select id="profileEditor"></select></label><button id="addProfile" type="button" class="secondary">Add</button><button id="removeProfile" type="button" class="secondary">Remove</button></div>
+        <label>Profile name<input name="profileName" type="text" required></label>
+        <label>API endpoint<input name="endpointUrl" type="url" required placeholder="http://localhost:8080/v1"></label>
+        <p class="hint">Base URL. The route of the API format is appended automatically.</p>
+        <label>API format<select name="apiMode"><option value="chatCompletions">Chat Completions</option><option value="responses">Responses (not available yet)</option></select></label>
+        <div class="key-box">
+          <span id="keyStatus" class="muted small">No API key saved</span>
+          <div class="key-row"><input id="apiKey" type="password" autocomplete="off" placeholder="API key (optional for local servers)" aria-label="API key"><button id="saveKey" type="button" class="secondary">Save key</button><button id="removeKey" type="button" class="quiet">Remove</button></div>
+        </div>
+        <label>Credential reference<input name="credentialId" type="text" required pattern="[A-Za-z0-9][A-Za-z0-9_.\-]{0,79}"></label>
+        <p class="hint">Profiles with the same reference and endpoint share a saved key. A key is never sent to a different endpoint; after changing the endpoint, save the key again.</p>
+        <label>Model<input name="model" type="text" required placeholder="Model ID"></label>
+        <label>Maximum context (tokens)<input name="maxContextTokens" type="number" min="1" max="9007199254740991" step="1" placeholder="Optional"></label>
+        <p class="hint">Set the model's context window to show context use as a fraction and percentage. Display only.</p>
+        <div class="form-grid">
+          <label>Temperature<input name="temperature" type="number" min="0" max="2" step="0.05" placeholder="Provider default"></label>
+          <label>Default reasoning effort<select name="reasoningEffort"></select></label>
+        </div>
+        <label>Supported reasoning efforts<input name="supportedReasoningEfforts" id="supportedReasoningEfforts" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. low, medium, high"></label>
+        <p class="hint">Effort names your endpoint accepts, separated by commas, sent exactly as written. Leave blank to use only the provider default.</p>
+        <label class="checkbox"><input name="reasoningSummary" type="checkbox">Request reasoning summaries (Responses)</label>
+
+        <h3>Chat</h3>
+        <label class="checkbox"><input name="expandDetails" type="checkbox">Expand thinking and tool calls by default</label>
+        <label class="checkbox"><input name="collapseDetailsOnComplete" type="checkbox">Collapse thinking and tool calls when complete</label>
+        <label class="checkbox"><input name="showOtherWorkspaceChats" type="checkbox">Show chats from other workspaces in history</label>
+        <div class="form-grid">
+          <label>Iteration limit<input name="maxIterations" type="number" min="1" max="200" required></label>
+          <label>Timeout (seconds)<input name="requestTimeoutSeconds" type="number" min="10" max="3600" required></label>
+        </div>
+        <label>Tool result limit (characters)<input name="maxToolResultChars" type="number" min="0" max="9007199254740991" step="1" required></label>
+        <p class="hint">Text kept per tool result, plus a truncation notice for the model. Default 20,000; 0 means unlimited. Images are not affected.</p>
+        <label>System instructions<textarea name="systemPrompt" rows="4"></textarea></label>
+
+        <h3>Tool permissions</h3>
+        <label>Default approval mode for new chats<select name="permissionMode"><option value="normal">Normal: ask me</option><option value="auto">Auto: reviewer model first</option><option value="always">ALWAYS: allow every ask</option></select></label>
+        <p class="hint">Each chat can change its own mode next to the composer. Policy denies and the repeat guard apply in every mode.</p>
+        <label>Permission policy (JSON)<textarea id="permission" name="permission" rows="8" spellcheck="false"></textarea></label>
+        <p class="hint">Default: <code>"ask"</code>. Select tools as <code>server/tool</code> or <code>@builtin/tool</code>. The last matching selector wins. An invalid policy disables tools.</p>
+        <details><summary>Example format</summary><pre class="detail-body">{
+  "*": "ask",
+  "@builtin/find": "allow",
+  "@builtin/read": {
+    "default": "ask",
+    "rules": [
+      { "arguments": { "/path": { "glob": "docs/*" } }, "action": "allow" },
+      { "arguments": { "/path": { "glob": "*.env*" } }, "action": "deny" }
+    ]
+  },
+  "github/delete_repository": "deny"
+}</pre></details>
+
+        <h3>Bash</h3>
+        <label class="checkbox"><input name="bashEnabled" type="checkbox">Enable the built-in Bash tool</label>
+        <label>Git Bash path<input name="bashPath" type="text" spellcheck="false" autocomplete="off" placeholder="Discover Git for Windows automatically"></label>
+        <p class="hint">Absolute path to Git for Windows <code>bin\bash.exe</code>; leave blank to discover it. Each chat gets its own hidden shell that keeps <code>cd</code>, variables, and functions. Policy selector: <code>@builtin/bash</code>. <span id="bashStatus"></span></p>
+
+        <h3>Auto approval reviewer</h3>
+        <p class="hint">Blank fields use the default profile. In Auto mode the reviewer rates each call that would ask you; only low-risk calls run without asking. It sees your messages and the call, not tool results or keys. The default profile's key is reused only for the same endpoint.</p>
+        <label>Reviewer model<input name="reviewerModel" type="text" placeholder="Default profile model"></label>
+        <label>Reviewer endpoint<input name="reviewerEndpointUrl" type="url" placeholder="Default profile endpoint"></label>
+        <label>Reviewer API format<select name="reviewerApiMode"><option value="inherit">Default profile API format</option><option value="chatCompletions">Chat Completions</option><option value="responses">Responses (not available yet)</option></select></label>
+        <label>Reviewer timeout (seconds)<input name="reviewerTimeoutSeconds" type="number" min="1" max="300" required></label>
+        <div class="key-box">
+          <span id="reviewerKeyStatus" class="muted small">No separate reviewer key</span>
+          <div class="key-row"><input id="reviewerKey" type="password" autocomplete="off" placeholder="Reviewer API key (optional)" aria-label="Reviewer API key"><button id="saveReviewerKey" type="button" class="secondary">Save key</button><button id="removeReviewerKey" type="button" class="quiet">Remove</button></div>
+        </div>
+
+        <h3>MCP servers</h3>
+        <p class="hint">Named servers under <code>mcpServers</code>: <code>command</code> for stdio, <code>url</code> for HTTP, or <code>"type": "sse"</code> for SSE. Use <code>${env:NAME}</code>, <code>${secret:NAME}</code>, and <code>${workspaceFolder}</code> in values. Commands start without a shell; for <code>npx</code> or other scripts use <code>"command": "cmd", "args": ["/c", "npx", …]</code>. Servers entered here are accepted for this workspace; servers added in settings.json ask before their first start.</p>
+        <label class="sr-only" for="mcpServers">MCP servers JSON</label>
+        <textarea id="mcpServers" name="mcpServers" rows="8" spellcheck="false" placeholder='{"mcpServers":{"time":{"command":"uvx","args":["mcp-server-time"]}}}'></textarea>
+        <div class="key-box">
+          <span id="mcpSecretStatus" class="muted small">No MCP secrets saved</span>
+          <div class="key-row"><input id="mcpSecretName" type="text" autocomplete="off" spellcheck="false" placeholder="Secret name" aria-label="MCP secret name"><input id="mcpSecretValue" type="password" autocomplete="off" placeholder="Secret value" aria-label="MCP secret value"><button id="saveMcpSecret" type="button" class="secondary">Save secret</button><button id="removeMcpSecret" type="button" class="quiet">Remove</button></div>
+        </div>
+        <p class="hint">Use a saved secret as <code>${secret:NAME}</code> in <code>env</code>, <code>headers</code>, <code>args</code>, or <code>url</code>. Secrets are encrypted for your Windows user and never shown again.</p>
+        <div id="settingsError" class="error" role="alert" hidden></div>
+      </form>
+    </section>
+
+    <section id="history" aria-label="Chat history">
+      <button id="toggleHistory" type="button" class="pane-header" aria-expanded="true" aria-controls="historyContent">
+        <span class="pane-chevron" aria-hidden="true"></span><span>Chat history</span><span id="historyActivity" class="pane-activity" hidden></span>
+      </button>
+      <div id="historyContent">
+        <label class="sr-only" for="historySearch">Search chats</label>
+        <input id="historySearch" type="search" placeholder="Search chats" autocomplete="off">
+        <div id="runningChats" hidden><h3>Running</h3><div id="runningSessionList"></div></div>
+        <div id="sessionList"></div>
+      </div>
+    </section>
+
+    <div id="chatPaneHeader">
+      <button id="toggleChat" type="button" class="pane-header" aria-expanded="true" aria-controls="chat">
+        <span class="pane-chevron" aria-hidden="true"></span><span id="chatTitle" class="chat-title">New chat</span><span id="chatPaneActivity" class="pane-activity" hidden></span>
+      </button>
+      <input id="renameInput" type="text" maxlength="120" aria-label="Chat title" hidden>
+      <button id="renameButton" type="button" class="quiet" title="Rename this chat">Rename</button>
+      <button id="closeChat" type="button" class="quiet" title="Close this chat. It stops a running reply, discards its shell and grants, and stays in history.">Close</button>
+    </div>
+
+    <main id="chat">
+      <div class="chat-heading">
+        <span id="modelLabel" class="muted small"></span>
+        <button id="resetTerminalButton" type="button" class="quiet" title="Discard this chat's Bash shell and its state. The next Bash call starts a fresh shell.">Reset shell</button>
+      </div>
+      <div id="messages" role="log" aria-label="Chat messages" aria-live="off"></div>
+      <div id="approvals" aria-label="Pending approvals" aria-live="polite"></div>
+      <div id="emptyState"><span class="empty-mark" aria-hidden="true">✳</span><h2>A conversation with possibilities.</h2><p>Ask a question about your code or anything else.</p><button id="configureButton" class="secondary">Configure your model</button></div>
+    </main>
+
+    <footer id="composerArea">
+      <section id="fileChanges" class="file-changes" aria-labelledby="fileChangesTitle" hidden>
+        <h3 id="fileChangesTitle">Changed files</h3>
+        <div id="fileChangesList" class="file-changes-list"></div>
+      </section>
+      <div id="serverStatus" class="server-status" role="status" hidden></div>
+      <div class="token-meters">
+        <span id="contextUsage">Context: —</span>
+        <span id="usage">No token usage yet</span>
+      </div>
+      <section id="toolPicker" class="tool-picker" aria-labelledby="toolPickerTitle" hidden>
+        <div class="section-heading"><h3 id="toolPickerTitle">Tools for this turn</h3><button id="closeToolPicker" type="button" class="quiet">Close</button></div>
+        <p id="toolPickerHint" class="hint"></p>
+        <div class="tool-picker-actions">
+          <button id="enableAllTools" type="button" class="quiet">Enable all</button>
+          <button id="disableAllTools" type="button" class="quiet">Disable all</button>
+          <button id="discoverTools" type="button" class="quiet" hidden title="Start the enabled MCP servers to list their tools, then stop them again">Discover MCP tools</button>
+        </div>
+        <div id="toolPickerList" class="tool-picker-list"></div>
+      </section>
+      <form id="composer">
+        <div id="attachments" class="attachments" aria-label="Attached images"></div>
+        <label class="sr-only" for="prompt">Message</label>
+        <textarea id="prompt" rows="3" placeholder="Message your model…" spellcheck="true"></textarea>
+        <input id="imageFiles" type="file" multiple accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+        <div class="composer-actions">
+          <div class="model-selectors">
+            <button id="attachButton" type="button" class="quiet" title="Attach PNG, JPEG, WebP, or GIF images. You can also paste or drop them.">＋ Image</button>
+            <button id="addSelectionButton" type="button" class="quiet" title="Add a reference to the active editor's file and selected lines">＋ Selection</button>
+            <button id="toolsButton" type="button" class="quiet" aria-controls="toolPicker" aria-expanded="false" title="Choose the tools for your next message">Tools: All</button>
+            <label class="sr-only" for="modelSelector">Model profile for this chat</label><select id="modelSelector" title="Model profile for this chat"></select>
+            <label class="sr-only" for="effortSelector">Reasoning effort for this chat</label><select id="effortSelector" title="Reasoning effort for this chat"></select>
+            <label class="sr-only" for="chatPermissionMode">Approval mode for this chat</label><select id="chatPermissionMode" title="Approval mode for this chat. Normal asks you; Auto asks a reviewer model first; ALWAYS allows every ask. Denies and the repeat guard always apply."><option value="normal">Approval: Normal</option><option value="auto">Approval: Auto</option><option value="always">Approval: ALWAYS</option></select>
+          </div>
+          <div class="send-actions">
+            <button id="sendButton" type="submit" class="primary">Send ↑</button>
+            <button id="stopButton" type="button" class="secondary" hidden>Stop ■</button>
+          </div>
+        </div>
+      </form>
+    </footer>
+  </div>
+  <script src="markdown-it.min.js"></script>
+  <script src="markdown.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

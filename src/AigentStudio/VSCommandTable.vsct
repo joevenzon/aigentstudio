@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Commands: View > Other Windows > Aigent Chat, and a Tools > Aigent Studio submenu with every command. -->
+<CommandTable xmlns="http://schemas.microsoft.com/VisualStudio/2005-10-18/CommandTable" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <Extern href="stdidcmd.h" />
+  <Extern href="vsshlids.h" />
+  <Include href="KnownImageIds.vsct" />
+
+  <Commands package="guidAigentStudioPackage">
+    <Menus>
+      <Menu guid="guidAigentStudioCommands" id="AigentMenu" priority="0x0100" type="Menu">
+        <Parent guid="guidAigentStudioCommands" id="ToolsGroup" />
+        <Strings>
+          <ButtonText>Aigent Studio</ButtonText>
+        </Strings>
+      </Menu>
+    </Menus>
+
+    <Groups>
+      <Group guid="guidAigentStudioCommands" id="ToolsGroup" priority="0x0600">
+        <Parent guid="guidSHLMainMenu" id="IDM_VS_MENU_TOOLS" />
+      </Group>
+      <Group guid="guidAigentStudioCommands" id="AigentMenuGroup" priority="0x0100">
+        <Parent guid="guidAigentStudioCommands" id="AigentMenu" />
+      </Group>
+    </Groups>
+
+    <Buttons>
+      <Button guid="guidAigentStudioCommands" id="OpenChat" priority="0x0100" type="Button">
+        <Parent guid="guidAigentStudioCommands" id="AigentMenuGroup" />
+        <Icon guid="ImageCatalogGuid" id="Comment" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Strings>
+          <ButtonText>Open Chat</ButtonText>
+          <CanonicalName>.Aigent.OpenChat</CanonicalName>
+          <LocCanonicalName>.Aigent.OpenChat</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidAigentStudioCommands" id="NewChat" priority="0x0101" type="Button">
+        <Parent guid="guidAigentStudioCommands" id="AigentMenuGroup" />
+        <Strings>
+          <ButtonText>New Chat</ButtonText>
+          <CanonicalName>.Aigent.NewChat</CanonicalName>
+          <LocCanonicalName>.Aigent.NewChat</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidAigentStudioCommands" id="Settings" priority="0x0102" type="Button">
+        <Parent guid="guidAigentStudioCommands" id="AigentMenuGroup" />
+        <Strings>
+          <ButtonText>Settings</ButtonText>
+          <CanonicalName>.Aigent.Settings</CanonicalName>
+          <LocCanonicalName>.Aigent.Settings</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidAigentStudioCommands" id="SetApiKey" priority="0x0103" type="Button">
+        <Parent guid="guidAigentStudioCommands" id="AigentMenuGroup" />
+        <Strings>
+          <ButtonText>Set API Key</ButtonText>
+          <CanonicalName>.Aigent.SetApiKey</CanonicalName>
+          <LocCanonicalName>.Aigent.SetApiKey</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidAigentStudioCommands" id="SetReviewerApiKey" priority="0x0104" type="Button">
+        <Parent guid="guidAigentStudioCommands" id="AigentMenuGroup" />
+        <Strings>
+          <ButtonText>Set Reviewer API Key</ButtonText>
+          <CanonicalName>.Aigent.SetReviewerApiKey</CanonicalName>
+          <LocCanonicalName>.Aigent.SetReviewerApiKey</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidAigentStudioCommands" id="ResetTerminal" priority="0x0105" type="Button">
+        <Parent guid="guidAigentStudioCommands" id="AigentMenuGroup" />
+        <Strings>
+          <ButtonText>Reset Terminal</ButtonText>
+          <CanonicalName>.Aigent.ResetTerminal</CanonicalName>
+          <LocCanonicalName>.Aigent.ResetTerminal</LocCanonicalName>
+        </Strings>
+      </Button>
+    </Buttons>
+  </Commands>
+
+  <CommandPlacements>
+    <CommandPlacement guid="guidAigentStudioCommands" id="OpenChat" priority="0x0100">
+      <Parent guid="guidSHLMainMenu" id="IDG_VS_WNDO_OTRWNDWS1" />
+    </CommandPlacement>
+  </CommandPlacements>
+
+  <Symbols>
+    <GuidSymbol name="guidAigentStudioPackage" value="{001e157b-5705-4168-8147-7120e854a852}" />
+    <GuidSymbol name="guidAigentStudioCommands" value="{467725c0-1845-4471-b36a-2642634c97f1}">
+      <IDSymbol name="ToolsGroup" value="0x1000" />
+      <IDSymbol name="AigentMenu" value="0x1001" />
+      <IDSymbol name="AigentMenuGroup" value="0x1002" />
+      <IDSymbol name="OpenChat" value="0x0100" />
+      <IDSymbol name="NewChat" value="0x0101" />
+      <IDSymbol name="Settings" value="0x0102" />
+      <IDSymbol name="SetApiKey" value="0x0103" />
+      <IDSymbol name="SetReviewerApiKey" value="0x0104" />
+      <IDSymbol name="ResetTerminal" value="0x0105" />
+    </GuidSymbol>
+  </Symbols>
+</CommandTable>

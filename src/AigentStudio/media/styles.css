@@ -1,0 +1,227 @@
+/* Theme: Visual Studio sends its colors as --vscode-* variables; the values below are fallbacks for a plain
+   browser. Derived colors (muted text, code and message backgrounds) are mixed from the theme colors. */
+:root {
+  color-scheme: light dark;
+  --vscode-foreground: #d4d4d4;
+  --vscode-sideBar-background: #1f1f1f;
+  --vscode-font-family: "Segoe UI", sans-serif;
+  --vscode-font-size: 12px;
+  --line: var(--vscode-panel-border, #3f3f46);
+  --muted: color-mix(in srgb, var(--vscode-foreground) 65%, var(--vscode-sideBar-background));
+  --surface: color-mix(in srgb, var(--vscode-foreground) 7%, var(--vscode-sideBar-background));
+  --code: color-mix(in srgb, var(--vscode-foreground) 10%, var(--vscode-sideBar-background));
+  --error: #e57676;
+  --code-font: "Cascadia Mono", Consolas, monospace;
+}
+:root[data-theme="light"] { --error: #c42b1c; }
+:root[data-theme="high-contrast"] { --muted: var(--vscode-foreground); --surface: var(--vscode-sideBar-background); --code: var(--vscode-sideBar-background); }
+:root[data-theme="high-contrast"] .user-message, :root[data-theme="high-contrast"] .markdown pre { border: 1px solid var(--line); }
+
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--vscode-foreground); background: var(--vscode-sideBar-background); font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); }
+[hidden] { display: none !important; }
+button, input, textarea, select { font: inherit; }
+button { cursor: pointer; border: 1px solid transparent; border-radius: 4px; padding: 5px 10px; color: var(--vscode-foreground); background: transparent; }
+button:hover { background: var(--vscode-toolbar-hoverBackground, var(--surface)); }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, summary:focus-visible { outline: 1px solid var(--vscode-focusBorder, #3794ff); outline-offset: 2px; }
+.primary { background: var(--vscode-button-background, #0e639c); color: var(--vscode-button-foreground, #fff); }
+.primary:hover { background: color-mix(in srgb, var(--vscode-button-background, #0e639c) 85%, white); }
+.secondary { background: var(--vscode-button-secondaryBackground, var(--surface)); color: var(--vscode-button-secondaryForeground, var(--vscode-foreground)); border-color: var(--line); }
+.secondary:hover { background: var(--vscode-button-secondaryHoverBackground, var(--code)); }
+.quiet { color: var(--muted); padding: 3px 6px; font-size: 11px; }
+.link-button { padding: 0; border: 0; color: var(--vscode-textLink-foreground, #3794ff); text-decoration: underline; font-size: inherit; }
+.icon-button { width: 26px; height: 26px; padding: 2px; font-size: 16px; }
+input, textarea, select { width: 100%; border: 1px solid var(--vscode-input-border, var(--line)); border-radius: 4px; padding: 6px 8px; background: var(--vscode-input-background, var(--surface)); color: var(--vscode-input-foreground, var(--vscode-foreground)); }
+textarea { resize: vertical; line-height: 1.5; }
+input::placeholder, textarea::placeholder { color: var(--muted); }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+h2 { font-size: 15px; } h3 { font-size: 12px; margin-top: 8px; }
+.muted, .hint { color: var(--muted); } .small { font-size: 11px; }
+.hint { font-size: 11px; line-height: 1.6; }
+code { font-family: var(--code-font); }
+::selection { background: var(--vscode-list-activeSelectionBackground, #264f78); color: var(--vscode-list-activeSelectionForeground, inherit); }
+#app { height: 100vh; display: flex; flex-direction: column; }
+
+/* Header and banners. */
+header { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px; border-bottom: 1px solid var(--line); flex-shrink: 0; gap: 8px; }
+.brand { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.brand strong { font-size: 12px; }
+.brand-mark { width: 20px; height: 20px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 5px; color: var(--vscode-textLink-foreground, #3794ff); font-size: 12px; font-weight: 700; }
+nav { display: flex; flex-shrink: 0; }
+#notice { display: flex; align-items: center; gap: 8px; justify-content: space-between; padding: 6px 12px; background: var(--surface); border-bottom: 1px solid var(--line); }
+#notice.error { color: var(--error); }
+#noticeText { overflow-wrap: anywhere; font-size: 12px; }
+#configProblems { flex-shrink: 0; padding: 6px 12px; border-bottom: 1px solid var(--line); font-size: 11px; }
+
+/* Collapsible pane headers: history and the selected chat. A chevron shows the state; activity stays visible. */
+.pane-header { display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0; padding: 5px 8px; border-radius: 0; text-align: left; font-size: 12px; font-weight: 600; }
+.pane-chevron { width: 5px; height: 5px; border-top: 1px solid currentColor; border-right: 1px solid currentColor; transform: rotate(45deg); flex-shrink: 0; margin: 0 2px; }
+.pane-header[aria-expanded="true"] .pane-chevron { transform: rotate(135deg); }
+.pane-activity { margin-left: auto; color: var(--muted); font-size: 10px; font-weight: 400; white-space: nowrap; }
+
+/* History: search, running chats with live activity, then saved chats, in one scrollable list. */
+#history { flex-shrink: 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; }
+#historyContent { max-height: 35vh; overflow-y: auto; padding: 0 8px 8px; display: grid; gap: 4px; }
+#app.chat-collapsed #history { flex: 1; min-height: 0; }
+#app.chat-collapsed #historyContent { max-height: none; flex: 1; }
+#historySearch { padding: 4px 7px; font-size: 11px; }
+#runningChats h3 { margin: 4px 0 2px; color: var(--muted); font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: .6px; }
+#sessionList > p { padding: 4px; font-size: 11px; }
+.session-row { display: flex; align-items: center; gap: 4px; border-radius: 4px; }
+.session-row.active { background: var(--vscode-list-inactiveSelectionBackground, var(--surface)); }
+.session-row > button:first-child { flex: 1; min-width: 0; display: grid; gap: 1px; padding: 3px 6px; text-align: left; font-size: 12px; }
+.session-title, .session-activity { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-activity { color: var(--muted); font-size: 10px; }
+.session-elapsed { font-size: 10px; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+.session-confirm { flex-shrink: 0; color: var(--error); font-size: 11px; }
+
+/* The selected chat's header: title toggle, then rename and close. */
+#chatPaneHeader { flex-shrink: 0; display: flex; align-items: center; gap: 2px; padding-right: 6px; border-bottom: 1px solid var(--line); }
+.chat-title { min-width: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#renameInput { flex: 1; min-width: 0; margin: 3px 4px; padding: 3px 6px; font-size: 12px; }
+
+/* Conversation. */
+#chat { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 12px; }
+.chat-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 16px; }
+#emptyState { max-width: 340px; margin: 12vh auto 24px; text-align: center; display: grid; gap: 14px; }
+#emptyState h2 { font-size: 18px; line-height: 1.35; }
+#emptyState p { color: var(--muted); line-height: 1.7; }
+.empty-mark { color: var(--vscode-textLink-foreground, #3794ff); font-size: 34px; }
+.turn { margin: 0 0 22px; }
+.user-message-group { margin-bottom: 14px; }
+.user-message { border-radius: 6px; padding: 10px 12px; background: var(--surface); }
+.message-footer { display: flex; gap: 8px; align-items: center; min-height: 20px; margin-top: 4px; }
+.message-time { margin-left: auto; color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; opacity: 0; }
+.turn-model { color: var(--muted); font-size: 10px; opacity: 0; }
+.user-message-group:hover .message-time, .assistant-message:hover .message-time, .assistant-message:hover .turn-model,
+.user-message-group:focus-within .message-time, .assistant-message:focus-within .message-time { opacity: 1; }
+.message-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+.assistant-message { padding: 0 3px; }
+.assistant-parts { display: grid; gap: 10px; }
+
+/* Markdown. */
+.markdown { line-height: 1.6; overflow-wrap: anywhere; min-width: 0; }
+.markdown > :first-child { margin-top: 0; }
+.markdown > :last-child { margin-bottom: 0; }
+.markdown p, .markdown ul, .markdown ol, .markdown blockquote, .markdown pre, .markdown-table { margin: 0 0 10px; }
+.markdown h1, .markdown h2, .markdown h3, .markdown h4, .markdown h5, .markdown h6 { margin: 16px 0 8px; font-weight: 600; line-height: 1.4; white-space: normal; overflow: visible; }
+.markdown h1 { font-size: 1.5em; } .markdown h2 { font-size: 1.3em; } .markdown h3 { font-size: 1.15em; }
+.markdown h4, .markdown h5, .markdown h6 { font-size: 1em; }
+.markdown ul, .markdown ol { padding-left: 22px; }
+.markdown li + li { margin-top: 3px; }
+.markdown li > p { margin-bottom: 5px; }
+.markdown a, a.file-link { color: var(--vscode-textLink-foreground, #3794ff); text-decoration: underline; }
+.markdown a:hover, a.file-link:hover { color: var(--vscode-textLink-activeForeground, #3794ff); }
+a.file-link code { text-decoration: inherit; }
+
+/* Images in messages and tool results, and the draft's thumbnails above the message box. */
+.image-gallery { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+.image-gallery img { max-width: 100%; max-height: 190px; object-fit: contain; border-radius: 5px; }
+.attachments { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 9px 0; }
+.attachments:empty { display: none; }
+.attachment { position: relative; }
+.attachment img { display: block; width: 53px; height: 53px; object-fit: cover; border-radius: 5px; border: 1px solid var(--line); }
+.attachment button { position: absolute; right: -5px; top: -5px; width: 18px; height: 18px; padding: 0; line-height: 1; border: 1px solid var(--line); border-radius: 50%; background: var(--vscode-input-background, var(--surface)); }
+.markdown code { font-size: .92em; background: var(--code); border-radius: 3px; padding: 1px 4px; }
+.markdown pre { padding: 10px 12px; border-radius: 5px; background: var(--code); overflow-x: auto; white-space: pre; overflow-wrap: normal; line-height: 1.45; }
+.markdown pre code { padding: 0; background: transparent; }
+.markdown blockquote { border-left: 3px solid var(--line); padding: 3px 12px; color: var(--muted); }
+.markdown blockquote > :last-child { margin-bottom: 0; }
+.markdown hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
+.markdown-table { max-width: 100%; overflow-x: auto; }
+.markdown table { border-collapse: collapse; width: max-content; min-width: 100%; font-size: .95em; }
+.markdown th, .markdown td { border: 1px solid var(--line); padding: 6px 9px; }
+.markdown th { background: var(--surface); font-weight: 600; }
+.markdown .align-left { text-align: left; } .markdown .align-center { text-align: center; } .markdown .align-right { text-align: right; }
+
+/* Thinking and tool disclosures. */
+details { border: 1px solid var(--line); border-radius: 5px; font-size: 12px; }
+summary { padding: 6px 9px; cursor: pointer; color: var(--muted); overflow-wrap: anywhere; }
+details > .detail-body { border-top: 1px solid var(--line); padding: 9px; }
+details.workspace-instructions { margin-bottom: 16px; }
+details.part-details { border: 0; border-radius: 0; min-width: 0; }
+.part-details > summary { display: flex; align-items: center; gap: 10px; width: fit-content; max-width: 100%; padding: 2px 0; list-style: none; }
+.part-details > summary::-webkit-details-marker { display: none; }
+.reasoning-label, .tool-status { font-variant-numeric: tabular-nums; }
+.tool-name, .tool-argument { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tool-argument { max-width: 36ch; }
+.tool-status { flex-shrink: 0; white-space: nowrap; }
+.detail-chevron { width: 5px; height: 5px; border-top: 1px solid currentColor; border-right: 1px solid currentColor; transform: rotate(45deg); flex-shrink: 0; }
+.part-details[open] > summary .detail-chevron { transform: rotate(135deg); }
+.part-details > .detail-body { border-top: 0; border-bottom: 1px solid var(--line); padding: 8px 0; color: var(--muted); }
+.detail-body pre { white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--code-font); font-size: 11px; margin: 4px 0 8px; }
+.detail-body .label { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .6px; }
+.error { color: var(--error); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.thinking { color: var(--muted); padding: 2px; font-size: 12px; }
+.thinking::after { content: ' …'; }
+
+/* Composer. */
+#composerArea { flex-shrink: 0; padding: 8px 12px 12px; border-top: 1px solid var(--line); }
+
+/* Changed files: one button row per file, name first, parent path muted, counts at the right. */
+.server-status { margin-bottom: 6px; color: var(--muted); font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+.file-changes { margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.file-changes h3 { margin: 0 0 4px; color: var(--muted); font-size: 11px; font-weight: 500; }
+.file-changes-list { max-height: 150px; overflow-y: auto; }
+.file-change { display: flex; align-items: center; gap: 7px; width: 100%; padding: 3px 4px; text-align: left; font-size: 12px; }
+.file-change-name, .file-change-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-change-path { flex: 1; color: var(--muted); font-size: 10px; }
+.file-change-counts { display: flex; gap: 6px; flex-shrink: 0; margin-left: auto; font-variant-numeric: tabular-nums; }
+.lines-added { color: #3fa266; }
+.lines-removed { color: #e0584f; }
+:root[data-theme="high-contrast"] .lines-added, :root[data-theme="high-contrast"] .lines-removed { color: var(--vscode-foreground); }
+.token-meters { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 10px; line-height: 1.6; color: var(--muted); margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+#contextUsage { flex-shrink: 0; white-space: nowrap; }
+#usage { margin-left: auto; text-align: right; }
+/* Tool picker: grouped checkboxes above the composer, for the draft or a sent turn. */
+.tool-picker { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; }
+.tool-picker .section-heading { margin-bottom: 4px; }
+.tool-picker h3 { margin: 0; }
+.tool-picker-actions { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+.tool-picker-list { max-height: 30vh; overflow-y: auto; overflow-wrap: anywhere; }
+.tool-picker-group { border: 0; border-top: 1px solid var(--line); margin: 6px 0 0; padding: 6px 0 0; min-width: 0; }
+.tool-picker-group legend { padding: 0 4px; color: var(--muted); font-size: 11px; }
+.tool-picker-option { display: flex; align-items: center; gap: 7px; padding: 3px 2px; font-size: 12px; }
+.tool-picker-option input { width: auto; flex-shrink: 0; margin: 0; }
+.turn-tools-button, .fork-button { font-size: 10px; padding: 1px 4px; }
+.review-assessment { display: grid; gap: 2px; margin: 2px 0 6px; }
+#composer { border: 1px solid var(--vscode-input-border, var(--line)); border-radius: 6px; overflow: hidden; background: var(--vscode-input-background, var(--surface)); }
+#prompt { background: transparent; border: 0; border-radius: 0; max-height: 220px; min-height: 60px; padding: 9px; }
+#prompt:focus-visible { outline-offset: -2px; }
+.composer-actions { padding: 4px 6px 6px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.model-selectors { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.model-selectors select { width: auto; max-width: 180px; min-width: 0; padding: 3px 6px; font-size: 11px; }
+.send-actions { margin-left: auto; display: flex; gap: 6px; }
+.send-actions button { white-space: nowrap; }
+
+/* Settings. */
+#settings { flex: 1; min-height: 0; padding: 14px 12px; overflow-y: auto; }
+.section-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 10px; }
+#settingsForm { display: grid; gap: 10px; margin-top: 10px; }
+#settingsForm label:not(.checkbox):not(.sr-only) { display: grid; gap: 5px; font-size: 12px; }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.checkbox { display: flex; gap: 7px; align-items: center; font-size: 12px; }
+.checkbox input { width: auto; }
+.profile-actions { display: flex; align-items: end; flex-wrap: wrap; gap: 6px; }
+.profile-actions label { flex: 1; min-width: 100px; }
+.key-box { display: grid; gap: 5px; }
+.key-row { display: flex; gap: 6px; align-items: center; }
+.key-row input { flex: 1; min-width: 0; }
+#permission, #mcpServers { font-family: var(--code-font); font-size: 11px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
+@media (max-width: 340px) { .form-grid { grid-template-columns: 1fr; } }
+@media (min-width: 700px) { #chat, #composerArea, #settings { padding-left: max(20px, calc((100% - 850px) / 2)); padding-right: max(20px, calc((100% - 850px) / 2)); } }
+
+/* Approval cards appear below the conversation until answered. */
+#approvals:empty { display: none; }
+#approvals { padding-top: 12px; display: grid; gap: 10px; }
+.approval-card { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--vscode-focusBorder, #3794ff); border-radius: 6px; background: var(--surface); }
+.approval-tool { font-family: var(--code-font); font-size: 11px; }
+.approval-card pre { margin: 0; padding: 6px 8px; border-radius: 4px; background: var(--code); font-family: var(--code-font); font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow-y: auto; }
+.approval-card details pre { margin-top: 6px; }
+.approval-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ALWAYS allows every ask, so the selector stands out while it is on. */
+#chatPermissionMode[data-mode="always"] { border-color: var(--error); color: var(--error); }
