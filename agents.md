@@ -3,7 +3,7 @@
 Prefer small simple changes that reduce the amount of code changed, whenever possible. Avoid complexity. Avoid external dependencies if a simpler option exists. Raise any complications, condtradictions, or open questions you find to the user. Don't build complicated test fixtures unless asked to.
 
 ### Source Control
-- SVN is used, make sure to add new files!
+- git is used
 
 ### Comments and Readability
 - **Explain what the thing does**: Start function and class comments with their purpose and behavior: what they do, what result they produce or output they modify, and why a caller would use them. Follow with input restrictions, error behavior, ownership, and other relevant details.

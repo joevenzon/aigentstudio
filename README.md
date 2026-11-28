@@ -1,43 +1,159 @@
 # Aigent Studio
 
-A Visual Studio 2022 (17.14 or later, x64) extension for chatting with an OpenAI-compatible endpoint. Its agent loop includes built-in workspace file tools and Bash, plus tools from MCP servers.
+This is an agent chat extension for Visual Studio 2022. It connects to any OpenAI-compatible Chat Completions server, local (such as llama.cpp) or hosted, and gives the model tools that work in your solution: file tools, a persistent Git Bash shell, and tools from MCP servers. Each tool call goes through a permission policy and approval prompts that you control.
 
-## Layout
+## Features
 
-| Path | Contents |
+**Chat**
+- Chat tool window with streaming Markdown. It follows the Visual Studio theme (light, dark, and high contrast).
+- Several chats can run at once. The history pane shows which chats are running, need approval, or are unread. You can search, rename, close, and delete chats.
+- **Fork & edit**: start a new chat from the history before any of your messages, then edit that message and send it again.
+- Attach images (PNG, JPEG, WebP, GIF) with the button, by pasting, or by dragging and dropping them.
+- **＋ Selection** adds a reference to the active editor's file and selected lines.
+- File references in messages and tool output (`path`, `path:line`, `path:line:col`) are clickable links.
+- Project instructions: when a chat starts, `AGENTS.md` (any capitalization) in the workspace root is loaded and sent as context.
+- Thinking is displayed, a context usage meter, and cumulative token usage.
+- Chats and drafts are saved and restored, one JSON file per chat. Each solution reopens the chat that was last selected in it.
+
+**Models**
+- Named **model profiles**, each with an endpoint, model, API key, temperature, maximum context, and reasoning-effort options. Each chat can select its own profile and effort next to the message box.
+- API keys are optional. Without a key, no `Authorization` header is sent.
+- History stays usable when a chat changes to another profile or provider.
+
+**Built-in tools**
+- File tools `read`, `edit`, `write`, `grep`, `find`, and `ls`. They are confined to the workspace root (the solution folder, or the folder in Open Folder mode), including through symlinks and junctions. Edits and writes are atomic and refuse to overwrite external changes.
+- **Changed files** list: shows the files a chat changed with net `+added -removed` line counts. Click a file to open a Visual Studio diff against its original.
+- `bash`: each chat has its own hidden Git for Windows shell. `cd`, variables, and functions persist between calls. Stop and timeouts interrupt like Ctrl+C. **Reset shell** discards the shell. The shell is NOT sandboxed and CAN PERFORM DANGEROUS COMMANDS.
+
+**MCP servers**
+- stdio, Streamable HTTP, and legacy SSE transports.
+- `${env:NAME}`, `${secret:NAME}`, and `${workspaceFolder}` placeholders.
+- A new or changed server configuration must be accepted before it starts.
+- If one server fails, the other servers stay usable.
+
+**Permissions and approvals**
+- A JSON permission policy with `allow` / `ask` / `deny`, wildcards, and rules that match tool arguments.
+- Approval cards: **Allow once**, **Allow for this chat** (for the exact same call only), or **Reject**.
+- Approval modes for each chat:
+  - **Normal** asks you.
+  - **Auto** asks a reviewer model to rate the risk of the call first. Only low-risk calls run without asking you.
+  - **ALWAYS** allows every call that would ask.
+
+  Denies from the permission policy apply in every mode.
+- Read-only file tools (`read`, `grep`, `find`, `ls`) run without asking unless your policy affects them.
+- Repeat guard: before a third identical call in a turn, you choose to continue or stop the turn.
+- Tool picker: turn individual tools on or off for the next message, or during a running turn.
+
+## Requirements
+
+- Visual Studio 2022 version 17.14 or later, x64.
+- The WebView2 Runtime, which is included with Windows 11.
+- [Git for Windows](https://gitforwindows.org/), for the `bash` tool.
+- [ripgrep](https://github.com/BurntSushi/ripgrep) (`rg.exe`) on `PATH`, for `grep` and `find`.
+- An OpenAI-compatible server that supports the Chat Completions API.
+
+## Installing
+
+1. Get `AigentStudio.vsix` from the [Releases](../../releases) page.
+2. Close Visual Studio, then double-click the `.vsix` file and follow the installer.
+3. Open the chat from **View > Other Windows > Open Chat** or **Tools > Aigent Studio > Open Chat**.
+
+The **Tools > Aigent Studio** menu also has **New Chat**, **Settings**, **Set API Key**, **Set Reviewer API Key**, and **Reset Terminal**.
+
+## Configuring
+
+Open **Settings** (⚙ in the chat window). Valid changes save automatically. You can also click **Open settings.json** and edit the file directly; external edits are applied immediately.
+
+### Model profiles
+
+The default profile uses a local llama.cpp server at `http://localhost:8080/v1` with no API key. To use another server, edit the profile or add one:
+
+| Field | Notes |
 | --- | --- |
-| `src/AigentStudio.Core` | Host-independent core (`netstandard2.0`): contracts, settings, sessions, credentials, permissions, Chat Completions client, agent loop, and `ChatHost` (the UI message handler). |
-| `src/AigentStudio` | VSIX (`net48`, VSSDK + Community.VisualStudio.Toolkit): package, commands, WebView2 tool window, theme mapping. `media/` holds the chat UI. |
-| `test/AigentStudio.Core.Tests` | xUnit tests for the core (`net8.0`). |
+| API endpoint | The base URL, such as `https://api.example.com/v1`. `/chat/completions` is added to it. |
+| Model | The model ID that the server expects. |
+| API key | Optional. A saved key is sent only to the endpoint it was saved for. If you change the endpoint, save the key again. |
+| Credential reference | Profiles with the same reference and endpoint use the same saved key. |
+| Supported reasoning efforts | Effort names that your server accepts, such as `low, medium, high`. Leave blank to use the provider default. |
+| Maximum context | Optional, display only. Shows context use as a percentage. |
 
-## Build, test, run
+Other chat settings: iteration limit (default 25), request timeout, tool result limit (default 20,000 characters, 0 for unlimited), system instructions, and display options.
 
-- Tests: `dotnet test test\AigentStudio.Core.Tests`
-- Everything, including the VSIX: open `AigentStudio.sln` in Visual Studio 2022, or run Visual Studio's MSBuild:
-  `"C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe" AigentStudio.sln -restore`
-  (the `dotnet` CLI cannot build the VSIX project).
-- Debug: set `AigentStudio` as the startup project and press F5. This starts the experimental instance (`/rootsuffix Exp`).
-- Open the chat from **View > Other Windows > Open Chat** or **Tools > Aigent Studio**.
+### Permission policy
 
-### Increment the extension version
+The default is `"ask"`. A policy is a single action, or an ordered map whose keys are `server/tool` selectors (`@builtin/<tool>` for built-in tools). `*` and `?` are wildcards. The **last** matching selector wins. Rules match tool arguments by JSON Pointer with `glob` or `equals`:
 
-The version is set in two places in `src/AigentStudio`. Change both so they match:
+```json
+{
+  "*": "ask",
+  "@builtin/find": "allow",
+  "@builtin/read": {
+    "default": "ask",
+    "rules": [
+      { "arguments": { "/path": { "glob": "docs/*" } }, "action": "allow" },
+      { "arguments": { "/path": { "glob": "*.env*" } }, "action": "deny" }
+    ]
+  },
+  "@builtin/bash": "ask",
+  "github/delete_repository": "deny"
+}
+```
 
-1. `source.extension.vsixmanifest`: the `Version` attribute of the `<Identity>` element, for example `Version="0.1.1"`. Visual Studio compares this value with the installed extension, so a VSIX built with an unchanged version does not upgrade the installed one.
-2. `Properties/AssemblyInfo.cs`: `AssemblyVersion` and `AssemblyFileVersion`, using four parts, for example `"0.1.1.0"`. The Settings page displays the assembly version.
+An invalid policy turns off all tools, and the error is shown in the chat. Chat without tools still works.
 
-Rebuild the `AigentStudio` project afterward. The new `.vsix` is written to `src\AigentStudio\bin\<Configuration>\`. Do not edit `extension.vsixmanifest` under `bin\`, because the build regenerates it.
+The **default approval mode** setting selects the mode for new chats. Each chat can change its own mode next to the message box.
 
-## Data locations
+### Auto approval reviewer
 
-| File | Purpose |
+Auto mode uses a reviewer model. Its model, endpoint, API format, and timeout are set separately. Blank fields use the default profile. The reviewer sees your messages and the proposed call, but not tool results or keys. The default profile's key is reused only when the reviewer uses the same endpoint. Otherwise, save a key with **Set Reviewer API Key**. If the reviewer fails, you are asked as in Normal mode.
+
+### Bash
+
+Bash is on by default and finds Git for Windows automatically. If it is installed in another location, set **Git Bash path** to the absolute path of its `bin\bash.exe`. The WSL `bash.exe` is not supported. The shell is NOT sandboxed and CAN PERFORM DANGEROUS COMMANDS.
+
+### MCP servers
+
+Add servers to the **MCP servers** JSON, keyed by name:
+
+```json
+{
+  "filesystem": {
+    "command": "cmd",
+    "args": ["/c", "npx", "-y", "@modelcontextprotocol/server-filesystem", "${workspaceFolder}"]
+  },
+  "github": {
+    "url": "https://api.githubcopilot.com/mcp/",
+    "headers": { "Authorization": "Bearer ${secret:GITHUB_TOKEN}" }
+  },
+  "legacy": { "type": "sse", "url": "http://localhost:3001/sse", "enabled": false }
+}
+```
+
+- A server with `command` (plus optional `args`, `cwd`, `env`) uses stdio. A server with `url` (plus optional `headers`) uses Streamable HTTP. Add `"type": "sse"` for legacy SSE.
+- Commands start without a shell, so run `npx` and other scripts through `cmd /c` as shown above.
+- Save secrets in the settings page, then use them as `${secret:NAME}` in `env`, `headers`, `args`, or `url`. Saved secrets are encrypted and never shown again.
+- Servers that you enter in the settings page are accepted for the current workspace. Servers that you add directly to `settings.json` show an acceptance card before their first start.
+- Click **Discover MCP tools** in the tool picker to list the tools of your servers before you send a message.
+
+## Data and privacy
+
+Various configuration and history files are stored on your computer.
+
+| Location | Contents |
 | --- | --- |
-| `%APPDATA%\Aigent Studio\settings.json` | All settings (one user layer). Edited in the chat's settings page or directly; external edits are picked up. |
-| `%LOCALAPPDATA%\Aigent Studio\sessions\*.json` | One file per chat. |
-| `%LOCALAPPDATA%\Aigent Studio\changes\<chat-id>\` | Originals of the files a chat changed, for the changed-files diff. Deleting the chat from history deletes this folder. |
-| `%LOCALAPPDATA%\Aigent Studio\workspaces.json` | Last selected chat per workspace (solution directory or open folder). |
-| `%LOCALAPPDATA%\Aigent Studio\credentials.dat` | API keys and named MCP secrets, encrypted with DPAPI for the current Windows user. |
-| `%LOCALAPPDATA%\Aigent Studio\mcp-accepted.json` | Fingerprints of the MCP server configurations accepted for startup, each bound to a workspace. |
-| `%LOCALAPPDATA%\Aigent Studio\WebView2` | WebView2 user data (UI drafts are kept in its local storage). |
+| `%APPDATA%\Aigent Studio\settings.json` | Settings |
+| `%LOCALAPPDATA%\Aigent Studio\sessions\` | Chat history |
+| `%LOCALAPPDATA%\Aigent Studio\changes\` | Originals of changed files, for the diff. Deleting a chat deletes its originals. |
+| `%LOCALAPPDATA%\Aigent Studio\credentials.dat` | API keys and MCP secrets, encrypted with Windows DPAPI for your user account |
+| `%LOCALAPPDATA%\Aigent Studio\mcp-accepted.json` | Accepted MCP server configurations |
 
-The default profile targets a local llama.cpp server at `http://localhost:8080/v1` with Chat Completions and no API key.
+## Limitations
+
+- Only the Chat Completions API is supported. The OpenAI Responses API is not available yet.
+- MCP OAuth, sampling, elicitation, prompts, and resources are not supported.
+- "Allow for this chat" grants last until Visual Studio closes or the chat is closed. They cannot be listed or revoked individually.
+- The bash tool is not sandboxed.
+
+## License
+
+Third-party notices are in [THIRD_PARTY_NOTICES.txt](src/AigentStudio/THIRD_PARTY_NOTICES.txt).
