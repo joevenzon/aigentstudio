@@ -1,6 +1,6 @@
 # Aigent Studio
 
-This is an agent chat extension for Visual Studio 2022. It connects to any OpenAI-compatible Chat Completions server, local (such as llama.cpp) or hosted, and gives the model tools that work in your solution: file tools, a persistent Git Bash shell, and tools from MCP servers. Each tool call goes through a permission policy and approval prompts that you control.
+Aigent Studio is an LLM chat extension that provides an agent harness for Visual Studio 2022. It connects to any OpenAI-compatible Chat Completions server, local (such as llama.cpp) or hosted, and gives the model tools that work in your solution: file tools, a persistent Git Bash shell, and tools from MCP servers. Each tool call goes through a permission policy and approval prompts that you control.
 
 ## Features
 
