@@ -126,6 +126,29 @@ namespace AigentStudio.Core.Tests
         }
 
         [Fact]
+        public async Task EditMatchesEitherLineEndingAndKeepsEachRegionsEndings()
+        {
+            string Edit(string oldText, string newText) =>
+                $"{{\"path\":\"text\",\"edits\":[{{\"oldText\":{Arg(oldText)},\"newText\":{Arg(newText)}}}]}}";
+            async Task<string> Apply(string content, string oldText, string newText)
+            {
+                File.WriteAllText(Path.Combine(workspace, "text"), content);
+                await Call("edit", Edit(oldText, newText));
+                return ReadText("text");
+            }
+
+            Assert.Equal("x\r\ny\r\nc\r\n", await Apply("a\r\nb\r\nc\r\n", "a\nb\n", "x\ny\n"));
+            Assert.Equal("a\r\nc1\r\nc2\r\n", await Apply("a\r\nc\r\n", "c", "c1\nc2"));
+            Assert.Equal("a\nB\nC\n", await Apply("a\nb\nc\n", "b\r\nc", "B\r\nC"));
+            Assert.Equal("one\ntwo\n3\r\n4\r\n", await Apply("one\ntwo\nthree\r\nfour\r\n", "three\nfour", "3\n4"));
+
+            // An exact match wins; without one, two line-ending variants are ambiguous.
+            Assert.Equal("r\np\r\nq\n", await Apply("p\nq\np\r\nq\n", "p\nq", "r"));
+            File.WriteAllText(Path.Combine(workspace, "text"), "p\r\nq\np\r\nq\n");
+            Assert.Contains("ambiguous", (await Assert.ThrowsAnyAsync<Exception>(() => Call("edit", Edit("p\nq", "")))).Message);
+        }
+
+        [Fact]
         public async Task AllToolsDenyTraversalAndJunctionEscapesWithoutChangingOutsideFiles()
         {
             File.WriteAllText(Path.Combine(outside, "secret"), "outside");
@@ -255,6 +278,9 @@ namespace AigentStudio.Core.Tests
 
             // find includes ignored files (but never follows links).
             Assert.Contains("sub/skip.txt", (await Call("find", "{\"pattern\":\"*.txt\"}")).Text);
+
+            // .git metadata stays hidden even when the pattern names a file inside it.
+            Assert.Equal("0 files.", (await Call("find", "{\"pattern\":\"config\"}")).Text);
         }
 
         [Fact]

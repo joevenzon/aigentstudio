@@ -330,12 +330,14 @@ namespace AigentStudio.Core
         /// Returns the authorizer for one turn. A new turn resets the repeat guard; grants from earlier turns of
         /// the chat stay valid. <paramref name="defaultMode"/> supplies the user's default mode. In Auto mode,
         /// <paramref name="reviewer"/> assesses calls that would otherwise ask; without one, Auto asks the user.
+        /// <paramref name="promptRisk"/> names the lowest risk that is handed to the user: <c>medium</c> (the default)
+        /// approves only low risk, and <c>high</c> also approves medium risk.
         /// </summary>
-        public IServerAuthorizer ForTurn(string chatId, string turnId, Func<string> defaultMode, ToolReviewer? reviewer = null)
+        public IServerAuthorizer ForTurn(string chatId, string turnId, Func<string> defaultMode, ToolReviewer? reviewer = null, Func<string>? promptRisk = null)
         {
             var scope = $"{chatId}\0{turnId}";
             lock (gate) repeats[scope] = new RepeatGuard();
-            return new TurnAuthorizer(this, chatId, turnId, scope, state().Workspace, defaultMode, reviewer);
+            return new TurnAuthorizer(this, chatId, turnId, scope, state().Workspace, defaultMode, reviewer, promptRisk);
         }
 
         // Called under the lock.
@@ -396,8 +398,9 @@ namespace AigentStudio.Core
             private readonly string chatId, turnId, scope, initialWorkspace;
             private readonly Func<string> defaultMode;
             private readonly ToolReviewer? reviewer;
+            private readonly Func<string>? promptRisk;
 
-            public TurnAuthorizer(ApprovalManager owner, string chatId, string turnId, string scope, string workspace, Func<string> defaultMode, ToolReviewer? reviewer)
+            public TurnAuthorizer(ApprovalManager owner, string chatId, string turnId, string scope, string workspace, Func<string> defaultMode, ToolReviewer? reviewer, Func<string>? promptRisk)
             {
                 this.owner = owner;
                 this.chatId = chatId;
@@ -406,6 +409,7 @@ namespace AigentStudio.Core
                 initialWorkspace = workspace;
                 this.defaultMode = defaultMode;
                 this.reviewer = reviewer;
+                this.promptRisk = promptRisk;
             }
 
             /// <summary>Returns the current state, or throws when the workspace or the call's source configuration changed.</summary>
@@ -516,7 +520,7 @@ namespace AigentStudio.Core
                         : granted ? "chat"
                         : mode == PermissionModes.Always ? "always" : "";
 
-                    // Auto mode asks the reviewer first; only a low risk rating approves without the user.
+                    // Auto mode asks the reviewer first; low risk, and medium risk if the user allows it, approves the call.
                     JsonObject? review = null;
                     if (method.Length == 0 && mode == PermissionModes.Auto)
                     {
@@ -524,7 +528,8 @@ namespace AigentStudio.Core
                         var afterReview = Verify(request);
                         if (epoch != owner.Revision(chatId) || current.Revision != afterReview.Revision) continue;
                         observer?.Decision?.Invoke(new PartPermission { Method = "review", Trace = evaluation.Trace, Review = review });
-                        if (Json.Str(review["assessment"] as JsonObject, "risk") == "low") method = "auto";
+                        var risk = Json.Str(review["assessment"] as JsonObject, "risk");
+                        if (risk == "low" || (risk == "med" && promptRisk?.Invoke() == "high")) method = "auto";
                     }
 
                     // Ask the user, showing the reviewer's result when there is one.

@@ -32,6 +32,10 @@ namespace AigentStudio.Core
         public string ReviewerEndpointUrl { get; set; } = "";
         public string ReviewerApiMode { get; set; } = "inherit";
         public int ReviewerTimeoutSeconds { get; set; } = 30;
+        /// <summary>Effort name sent to the reviewer as written; empty omits it, so the provider default applies.</summary>
+        public string ReviewerReasoningEffort { get; set; } = "";
+        /// <summary>Lowest reviewer risk (<c>medium</c> or <c>high</c>) that Auto approval hands to the user.</summary>
+        public string ReviewerPromptRisk { get; set; } = "medium";
         public bool BashEnabled { get; set; } = true;
         /// <summary>Absolute path to Git for Windows' <c>bin\bash.exe</c>; empty discovers it.</summary>
         public string BashPath { get; set; } = "";
@@ -47,6 +51,7 @@ namespace AigentStudio.Core
         public string EndpointUrl { get; set; } = "";
         public string ApiMode { get; set; } = ApiModes.ChatCompletions;
         public int TimeoutSeconds { get; set; } = 30;
+        public string ReasoningEffort { get; set; } = "";
     }
 
     /// <summary>Defaults and validation for <see cref="AigentSettings"/>.</summary>
@@ -131,6 +136,8 @@ namespace AigentStudio.Core
             settings.ReviewerEndpointUrl = Read("reviewerEndpointUrl", value => Endpoint(Text(value, "reviewerEndpointUrl")), defaults.ReviewerEndpointUrl);
             settings.ReviewerApiMode = Read("reviewerApiMode", value => Choice(value, "Invalid reviewer API mode.", "inherit", ApiModes.Responses, ApiModes.ChatCompletions), defaults.ReviewerApiMode);
             settings.ReviewerTimeoutSeconds = (int)Read("reviewerTimeoutSeconds", value => Integer(value, 1, 300, "Reviewer timeout must be 1–300 seconds."), defaults.ReviewerTimeoutSeconds);
+            settings.ReviewerReasoningEffort = Read("reviewerReasoningEffort", value => Effort(Text(value, "reviewerReasoningEffort").Trim()), defaults.ReviewerReasoningEffort);
+            settings.ReviewerPromptRisk = Read("reviewerPromptRisk", value => Choice(value, "Reviewer prompt risk must be medium or high.", "medium", "high"), defaults.ReviewerPromptRisk);
 
             // Built-in Bash. Discovery validates the executable; here the path only has to be absolute.
             settings.BashEnabled = Read("bashEnabled", value => Bool(value, "bashEnabled"), defaults.BashEnabled);
@@ -159,6 +166,10 @@ namespace AigentStudio.Core
             return value;
         }
 
+        private static string Effort(string value) =>
+            value.Length == 0 || Profiles.ReasoningEffortName.IsMatch(value) ? value
+                : throw new ConfigurationException("Reviewer reasoning effort must be blank or up to 40 letters, numbers, dots, underscores, or hyphens.");
+
         private static string Endpoint(string value)
         {
             if (value.Length > 0) Api.ApiUrl(value, ApiModes.Responses);
@@ -178,6 +189,7 @@ namespace AigentStudio.Core
                 EndpointUrl = settings.ReviewerEndpointUrl.Length > 0 ? settings.ReviewerEndpointUrl : fallback.EndpointUrl,
                 ApiMode = settings.ReviewerApiMode == "inherit" ? fallback.ApiMode : settings.ReviewerApiMode,
                 TimeoutSeconds = settings.ReviewerTimeoutSeconds,
+                ReasoningEffort = settings.ReviewerReasoningEffort,
             };
         }
 
@@ -269,6 +281,29 @@ namespace AigentStudio.Core
             }
 
             return settings;
+        }
+
+        /// <summary>The settings that only change how chats are displayed, so they can be saved while chats run.</summary>
+        public static readonly string[] DisplayPreferences = { "expandDetails", "collapseDetailsOnComplete", "showOtherWorkspaceChats" };
+
+        /// <summary>
+        /// Saves only display preferences, keeping every other value as the file has it. Throws
+        /// <see cref="ConfigurationException"/> without writing when a key is not a display preference, a value is
+        /// not a boolean, or the file holds an invalid setting, so that saving never replaces a value with a default.
+        /// </summary>
+        public void SaveDisplayPreferences(JsonObject preferences)
+        {
+            if (preferences.Any(pair => !DisplayPreferences.Contains(pair.Key) || !Json.IsBool(pair.Value))) throw new ConfigurationException("Invalid display preferences.");
+
+            // Merge into the file's own JSON; a missing file starts from the defaults.
+            JsonObject raw;
+            try { raw = Json.Parse(File.ReadAllText(path, Encoding.UTF8)) as JsonObject ?? throw new ConfigurationException("The settings file is not a JSON object."); }
+            catch (FileNotFoundException) { raw = SettingsRules.Defaults().ToJson(); }
+            catch (DirectoryNotFoundException) { raw = SettingsRules.Defaults().ToJson(); }
+            catch (JsonException) { throw new ConfigurationException("The settings file is not valid JSON. Fix it before changing settings."); }
+
+            foreach (var pair in preferences) raw[pair.Key] = Json.Clone(pair.Value);
+            Save(raw);
         }
 
         /// <summary>Starts watching the settings folder (creating it if needed). Calling it again has no effect.</summary>

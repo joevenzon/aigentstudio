@@ -330,6 +330,28 @@ namespace AigentStudio.Core.Tests
         }
 
         [Fact]
+        public async Task HighPromptRiskApprovesMediumRiskButStillAsksForHighRisk()
+        {
+            foreach (var (risk, asks) in new[] { ("med", false), ("high", true) })
+            {
+                var h = new Harness();
+                h.Manager.SetMode("chat1", PermissionModes.Auto);
+                var host = h.Manager.ForTurn("chat1", "turn1", () => PermissionModes.Normal,
+                    Returns(new ToolAssessment { Risk = risk, Explanation = "Changes a file." }), () => "high");
+                var pending = host.AuthorizeAsync(h.Request, CancellationToken.None, null);
+
+                if (asks)
+                {
+                    await Until(() => h.Manager.Cards.Count == 1);
+                    h.Manager.Reply("chat1", h.Card().Id, "once");
+                }
+
+                (await pending).Check();
+                Assert.Empty(h.Manager.Cards);
+            }
+        }
+
+        [Fact]
         public async Task AutoFallsBackToTheUserForMediumHighInvalidFailedAndMissingReviewers()
         {
             var reviewers = new ToolReviewer?[]

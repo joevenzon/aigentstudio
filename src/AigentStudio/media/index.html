@@ -84,11 +84,13 @@
         <p class="hint">Absolute path to Git for Windows <code>bin\bash.exe</code>; leave blank to discover it. Each chat gets its own hidden shell that keeps <code>cd</code>, variables, and functions. Policy selector: <code>@builtin/bash</code>. <span id="bashStatus"></span></p>
 
         <h3>Auto approval reviewer</h3>
-        <p class="hint">Blank fields use the default profile. In Auto mode the reviewer rates each call that would ask you; only low-risk calls run without asking. It sees your messages and the call, not tool results or keys. The default profile's key is reused only for the same endpoint.</p>
+        <p class="hint">Blank fields use the default profile. In Auto mode the reviewer rates each call that would ask you; low-risk calls run without asking, and medium-risk calls too if you choose to be prompted for high risk only. It sees your messages and the call, not tool results or keys. The default profile's key is reused only for the same endpoint.</p>
         <label>Reviewer model<input name="reviewerModel" type="text" placeholder="Default profile model"></label>
         <label>Reviewer endpoint<input name="reviewerEndpointUrl" type="url" placeholder="Default profile endpoint"></label>
         <label>Reviewer API format<select name="reviewerApiMode"><option value="inherit">Default profile API format</option><option value="chatCompletions">Chat Completions</option><option value="responses">Responses (not available yet)</option></select></label>
         <label>Reviewer timeout (seconds)<input name="reviewerTimeoutSeconds" type="number" min="1" max="300" required></label>
+        <label>Reviewer reasoning effort<input name="reviewerReasoningEffort" type="text" spellcheck="false" autocomplete="off" placeholder="Provider default"></label>
+        <label>Prompt me for reviewer risk of<select name="reviewerPromptRisk"><option value="medium">Medium and high</option><option value="high">High only</option></select></label>
         <div class="key-box">
           <span id="reviewerKeyStatus" class="muted small">No separate reviewer key</span>
           <div class="key-row"><input id="reviewerKey" type="password" autocomplete="off" placeholder="Reviewer API key (optional)" aria-label="Reviewer API key"><button id="saveReviewerKey" type="button" class="secondary">Save key</button><button id="removeReviewerKey" type="button" class="quiet">Remove</button></div>
@@ -158,6 +160,11 @@
         </div>
         <div id="toolPickerList" class="tool-picker-list"></div>
       </section>
+      <!-- The add menu floats above its button; it sits outside the composer, which clips overflow. -->
+      <div id="attachMenu" class="attach-menu" role="menu" aria-label="Add to message" hidden>
+        <button id="attachImage" type="button" role="menuitem" title="PNG, JPEG, WebP, or GIF. You can also paste or drop images.">Attach image…</button>
+        <button id="referenceFile" type="button" role="menuitem" disabled>Reference active file</button>
+      </div>
       <form id="composer">
         <div id="attachments" class="attachments" aria-label="Attached images"></div>
         <label class="sr-only" for="prompt">Message</label>
@@ -165,12 +172,12 @@
         <input id="imageFiles" type="file" multiple accept="image/png,image/jpeg,image/webp,image/gif" hidden>
         <div class="composer-actions">
           <div class="model-selectors">
-            <button id="attachButton" type="button" class="quiet" title="Attach PNG, JPEG, WebP, or GIF images. You can also paste or drop them.">＋ Image</button>
-            <button id="addSelectionButton" type="button" class="quiet" title="Add a reference to the active editor's file and selected lines">＋ Selection</button>
-            <button id="toolsButton" type="button" class="quiet" aria-controls="toolPicker" aria-expanded="false" title="Choose the tools for your next message">Tools: All</button>
-            <label class="sr-only" for="modelSelector">Model profile for this chat</label><select id="modelSelector" title="Model profile for this chat"></select>
-            <label class="sr-only" for="effortSelector">Reasoning effort for this chat</label><select id="effortSelector" title="Reasoning effort for this chat"></select>
-            <label class="sr-only" for="chatPermissionMode">Approval mode for this chat</label><select id="chatPermissionMode" title="Approval mode for this chat. Normal asks you; Auto asks a reviewer model first; ALWAYS allows every ask. Denies and the repeat guard always apply."><option value="normal">Approval: Normal</option><option value="auto">Approval: Auto</option><option value="always">Approval: ALWAYS</option></select>
+            <button id="attachButton" type="button" class="quiet attach-button" title="Add to message" aria-label="Add to message" aria-haspopup="menu" aria-controls="attachMenu" aria-expanded="false">＋</button>
+            <button id="toolsButton" type="button" class="quiet" aria-controls="toolPicker" aria-expanded="false" title="Tools for your next message: All">Tools</button>
+            <!-- Native selects sit invisibly over button-style captions; tooltips name what each one controls. -->
+            <span class="composer-select quiet"><span id="modelCaption" aria-hidden="true">Model</span><label class="sr-only" for="modelSelector">Model profile for this chat</label><select id="modelSelector" title="Model profile for this chat"></select></span>
+            <span id="effortControl" class="composer-select quiet"><span id="effortCaption" aria-hidden="true">Reasoning</span><label class="sr-only" for="effortSelector">Reasoning effort for this chat</label><select id="effortSelector" title="Reasoning effort for this chat"></select></span>
+            <span id="permissionControl" class="composer-select quiet" title="Approval mode for this chat: Normal"><span aria-hidden="true">Approval</span><label class="sr-only" for="chatPermissionMode">Approval mode for this chat</label><select id="chatPermissionMode"><option value="normal" data-label="Normal">Normal: ask me</option><option value="auto" data-label="Auto">Auto: reviewer model first</option><option value="always" data-label="ALWAYS">ALWAYS: allow every ask</option></select></span>
           </div>
           <div class="send-actions">
             <button id="sendButton" type="submit" class="primary">Send ↑</button>

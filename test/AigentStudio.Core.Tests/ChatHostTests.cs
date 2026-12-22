@@ -532,15 +532,16 @@ namespace AigentStudio.Core.Tests
             await host.ReceiveAsync(Message("openFile", new { path = "https://example.test/a.cs" }));
             Assert.Single(env.Opened);
 
-            // Add selection inserts a workspace-relative reference into the chat's draft.
+            // The add menu gets a workspace-relative reference to the active editor's selection.
             env.Selection = new EditorSelection { Path = Path.Combine(workspace, "src", "a.cs"), StartLine = 2, EndLine = 4 };
-            await host.ReceiveAsync(Message("addSelection", new { sessionId = chatId }));
-            Assert.Equal(("insertText", "@src/a.cs:2-4"), (Json.Str(messages.Last(), "type"), Json.Str(messages.Last(), "text")));
+            await host.ReceiveAsync(Message("activeFileRequest", new { sessionId = chatId, requestId = "1" }));
+            var reply = messages.Last();
+            Assert.Equal(("activeFile", "1", "@src/a.cs:2-4", "a.cs"), (Json.Str(reply, "type"), Json.Str(reply, "requestId"), Json.Str(reply, "text"), Json.Str(reply, "name")));
 
             // Without an active editor, it explains what to do.
             env.Selection = null;
-            await host.ReceiveAsync(Message("addSelection", new { sessionId = chatId }));
-            Assert.Equal("notice", Json.Str(messages.Last(), "type"));
+            await host.ReceiveAsync(Message("activeFileRequest", new { sessionId = chatId, requestId = "2" }));
+            Assert.Contains("Open a file", Json.Str(messages.Last(), "unavailable"));
         }
     }
 }

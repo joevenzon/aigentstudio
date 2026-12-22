@@ -191,8 +191,33 @@ details.part-details { border: 0; border-radius: 0; min-width: 0; }
 #prompt { background: transparent; border: 0; border-radius: 0; max-height: 220px; min-height: 60px; padding: 9px; }
 #prompt:focus-visible { outline-offset: -2px; }
 .composer-actions { padding: 4px 6px 6px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-.model-selectors { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-.model-selectors select { width: auto; max-width: 180px; min-width: 0; padding: 3px 6px; font-size: 11px; }
+.model-selectors { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; min-width: 0; }
+.composer-actions .model-selectors .quiet { border: 1px solid transparent; border-radius: 5px; line-height: 18px; white-space: nowrap; }
+.composer-actions .model-selectors .attach-button { min-width: 26px; padding: 2px 5px; font-size: 15px; }
+
+/* Selects are transparent overlays on a caption, so they open natively but look like the buttons beside them. */
+.composer-select { position: relative; display: inline-flex; align-items: center; max-width: 180px; cursor: pointer; }
+.composer-select > span { overflow: hidden; text-overflow: ellipsis; }
+.composer-select:hover { background: var(--vscode-toolbar-hoverBackground, var(--surface)); }
+.composer-select select { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+.composer-select:has(select:focus-visible) { outline: 1px solid var(--vscode-focusBorder, #3794ff); outline-offset: 2px; }
+.composer-select:has(select:disabled) { opacity: .45; cursor: default; background: transparent; }
+.composer-select:has(select:disabled) select { cursor: default; }
+
+/* Restricted tool selections get a small marker beside their caption. */
+#toolsButton[data-state="some"]::after, #toolsButton[data-state="off"]::after {
+  content: ''; display: inline-block; width: 5px; height: 5px; margin-left: 4px; vertical-align: 2px; border-radius: 50%; background: var(--vscode-textLink-foreground, #3794ff);
+}
+#toolsButton[data-state="off"]::after { background: var(--muted); }
+
+/* The add menu is placed above its button by script, relative to the composer area. */
+#composerArea { position: relative; }
+.attach-menu { position: absolute; z-index: 10; display: flex; flex-direction: column; min-width: 170px; max-width: calc(100% - 24px); padding: 4px;
+  border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); background: var(--vscode-sideBar-background); }
+.attach-menu button { width: 100%; padding: 5px 8px; text-align: left; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attach-menu button:not(:disabled):hover, .attach-menu button:not(:disabled):focus-visible {
+  outline: none; background: var(--vscode-list-activeSelectionBackground, var(--surface)); color: var(--vscode-list-activeSelectionForeground, var(--vscode-foreground)); }
+.attach-menu button:not(:disabled):hover .hint, .attach-menu button:not(:disabled):focus-visible .hint { color: inherit; }
 .send-actions { margin-left: auto; display: flex; gap: 6px; }
 .send-actions button { white-space: nowrap; }
 
@@ -223,5 +248,6 @@ details.part-details { border: 0; border-radius: 0; min-width: 0; }
 .approval-card details pre { margin-top: 6px; }
 .approval-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 
-/* ALWAYS allows every ask, so the selector stands out while it is on. */
-#chatPermissionMode[data-mode="always"] { border-color: var(--error); color: var(--error); }
+/* The approval control stands out in Auto mode, and more strongly while ALWAYS allows every ask. */
+.composer-actions .model-selectors #permissionControl[data-mode="auto"] { border-color: var(--vscode-textLink-foreground, #3794ff); color: var(--vscode-textLink-foreground, #3794ff); }
+.composer-actions .model-selectors #permissionControl[data-mode="always"] { border-color: var(--error); color: var(--error); }

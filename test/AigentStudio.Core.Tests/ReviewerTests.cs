@@ -85,6 +85,20 @@ namespace AigentStudio.Core.Tests
         }
 
         [Fact]
+        public async Task ReasoningEffortIsSentOnlyWhenSet()
+        {
+            foreach (var effort in new[] { "", "high" })
+            {
+                await Review(async message =>
+                {
+                    var body = TestData.Obj(await message.Content!.ReadAsStringAsync());
+                    Assert.Equal(effort.Length == 0 ? null : effort, Json.Str(body, "reasoning_effort"));
+                    return TestData.JsonResponse(Reply(Assessment));
+                }, With(route => route.ReasoningEffort = effort));
+            }
+        }
+
+        [Fact]
         public async Task TheReviewerSeesTheHostOwnedBashContextAndNoKeyMeansNoAuthorizationHeader()
         {
             var bash = Request();

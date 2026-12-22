@@ -52,8 +52,8 @@ namespace AigentStudio.Core
                 { "type": "object", "properties": {
                     "path": { "type": "string", "minLength": 1 },
                     "edits": { "type": "array", "minItems": 1, "items": { "type": "object", "properties": {
-                      "oldText": { "type": "string", "minLength": 1, "description": "Exact, unique text in the original file." },
-                      "newText": { "type": "string", "description": "Replacement text; may be empty." }
+                      "oldText": { "type": "string", "minLength": 1, "description": "Exact, unique text in the original file; LF and CRLF line breaks match each other." },
+                      "newText": { "type": "string", "description": "Replacement text; may be empty. Line breaks are converted to the file's line endings." }
                     }, "required": ["oldText", "newText"], "additionalProperties": false } }
                   }, "required": ["path", "edits"], "additionalProperties": false }
                 """),
@@ -74,7 +74,7 @@ namespace AigentStudio.Core
                     "limit": { "type": "integer", "minimum": 1, "default": 100, "description": "Maximum matching lines across all files, excluding context." }
                   }, "required": ["pattern"], "additionalProperties": false }
                 """),
-            Define("find", "List regular files matching a glob under a workspace folder, in path order. Includes files ignored by .gitignore.", """
+            Define("find", "List regular files matching a glob under a workspace folder, in path order. Includes files ignored by .gitignore, but skips .git metadata.", """
                 { "type": "object", "properties": {
                     "pattern": { "type": "string", "minLength": 1, "description": "Glob; without / it matches filenames at any depth, otherwise paths relative to the search folder." },
                     "path": { "type": "string", "minLength": 1, "description": "Folder to search; omitted means the workspace folder." },
@@ -286,8 +286,62 @@ namespace AigentStudio.Core
         // ----- edit and write -----
 
         /// <summary>
+        /// Returns the line ending used most often in text, so inserted lines match the file's convention. Ties and
+        /// text without line breaks resolve to LF.
+        /// </summary>
+        private static string DominantLineEnding(string text)
+        {
+            var total = Newlines(text);
+            var crlf = Regex.Matches(text, "\r\n").Count;
+            return crlf > total - crlf ? "\r\n" : "\n";
+        }
+
+        /// <summary>
+        /// Finds the single range of text that <paramref name="oldText"/> refers to. An exact match is preferred; when
+        /// there is none, line breaks in the old text match either LF or CRLF, because callers usually send LF even
+        /// for CRLF files. Overlapping occurrences count as ambiguous. Throws when the text is missing or ambiguous;
+        /// <paramref name="number"/> names the edit in the message.
+        /// </summary>
+        private static (int Start, int Length) Locate(string text, string oldText, int number)
+        {
+            Exception NotFound() => new InvalidOperationException($"Edit {number}: oldText was not found; no edits applied.");
+            Exception Ambiguous() => new InvalidOperationException($"Edit {number}: oldText is ambiguous (multiple occurrences, including overlaps); no edits applied.");
+
+            // An exact match takes priority.
+            var exact = text.IndexOf(oldText, StringComparison.Ordinal);
+            if (exact >= 0)
+            {
+                if (text.IndexOf(oldText, exact + 1, StringComparison.Ordinal) >= 0) throw Ambiguous();
+                return (exact, oldText.Length);
+            }
+
+            // Without line breaks there is nothing to relax, so the exact miss is final.
+            var lines = oldText.Replace("\r\n", "\n").Split('\n');
+            if (lines.Length == 1) throw NotFound();
+
+            // Treat every line break as LF-or-CRLF and require exactly one match. Restarting one character later
+            // also detects overlapping occurrences.
+            var pattern = new Regex(string.Join("\\r?\\n", lines.Select(Regex.Escape)), RegexOptions.CultureInvariant);
+            var first = pattern.Match(text);
+            if (!first.Success) throw NotFound();
+            if (pattern.Match(text, first.Index + 1).Success) throw Ambiguous();
+            return (first.Index, first.Length);
+        }
+
+        /// <summary>
+        /// Rewrites the line breaks in a replacement to the ending used by the text it replaces, so an edit does not
+        /// mix line endings within a region. When the replaced text has no line break, <paramref name="fallback"/> is used.
+        /// </summary>
+        private static string MatchLineEndings(string replacement, string replaced, string fallback)
+        {
+            var ending = replaced.Contains("\r\n") ? "\r\n" : replaced.Contains("\n") ? "\n" : fallback;
+            return Regex.Replace(replacement, "\r?\n", ending);
+        }
+
+        /// <summary>
         /// Applies all replacements to the original text at once. Each old text must occur exactly once (overlapping
-        /// occurrences count), ranges must not intersect, and nothing is written when any check fails.
+        /// occurrences count), ranges must not intersect, and nothing is written when any check fails. Line endings in
+        /// old text are matched leniently, and new text adopts the file's line endings.
         /// </summary>
         private static string Edit(WorkspaceFiles files, JsonObject input, CancellationToken cancellation)
         {
@@ -295,6 +349,7 @@ namespace AigentStudio.Core
             {
                 var original = files.Snapshot(target);
                 var text = WorkspaceFiles.DecodeText(original.Bytes);
+                var fileEnding = DominantLineEnding(text);
 
                 // Locate every range in the original before building anything.
                 var edits = input["edits"]!.AsArray().Select(edit => (Old: Str((JsonObject)edit!, "oldText"), New: Str((JsonObject)edit!, "newText"))).ToList();
@@ -302,10 +357,8 @@ namespace AigentStudio.Core
                 for (var index = 0; index < edits.Count; index++)
                 {
                     cancellation.ThrowIfCancellationRequested();
-                    var start = text.IndexOf(edits[index].Old, StringComparison.Ordinal);
-                    if (start < 0) throw new InvalidOperationException($"Edit {index + 1}: oldText was not found; no edits applied.");
-                    if (text.IndexOf(edits[index].Old, start + 1, StringComparison.Ordinal) >= 0) throw new InvalidOperationException($"Edit {index + 1}: oldText is ambiguous (multiple occurrences, including overlaps); no edits applied.");
-                    ranges.Add((start, start + edits[index].Old.Length, edits[index].New));
+                    var (start, length) = Locate(text, edits[index].Old, index + 1);
+                    ranges.Add((start, start + length, MatchLineEndings(edits[index].New, text.Substring(start, length), fileEnding)));
                 }
 
                 ranges.Sort((a, b) => a.Start.CompareTo(b.Start));
@@ -373,8 +426,8 @@ namespace AigentStudio.Core
         // ----- find -----
 
         /// <summary>
-        /// Lists regular files matching a glob, in path order, including ignored files. Ripgrep walks the folder
-        /// without following links; every path it returns is checked against the root again.
+        /// Lists regular files matching a glob, in path order, including ignored files but not .git metadata. Ripgrep
+        /// walks the folder without following links; every path it returns is checked against the root again.
         /// </summary>
         private string Find(WorkspaceFiles files, JsonObject input, CancellationToken cancellation)
         {
@@ -383,7 +436,7 @@ namespace AigentStudio.Core
             var found = new List<string>();
             var truncated = false;
 
-            var args = new List<string> { "--files", "--no-config", "--no-ignore", "--hidden", "--sort", "path", "--glob", Str(input, "pattern"), "--", "." };
+            var args = new List<string> { "--files", "--no-config", "--no-ignore", "--hidden", "--sort", "path", "--glob", Str(input, "pattern"), "--glob", "!.git", "--", "." };
             Ripgrep.Run(ripgrepPath, args, directory.Canonical, line =>
             {
                 if (found.Count == limit) { truncated = true; return true; }

@@ -8,8 +8,8 @@ This is an agent chat extension for Visual Studio 2022. It connects to any OpenA
 - Chat tool window with streaming Markdown. It follows the Visual Studio theme (light, dark, and high contrast).
 - Several chats can run at once. The history pane shows which chats are running, need approval, or are unread. You can search, rename, close, and delete chats.
 - **Fork & edit**: start a new chat from the history before any of your messages, then edit that message and send it again.
-- Attach images (PNG, JPEG, WebP, GIF) with the button, by pasting, or by dragging and dropping them.
-- **＋ Selection** adds a reference to the active editor's file and selected lines.
+- Attach images (PNG, JPEG, WebP, GIF) with **＋ → Attach image…**, by pasting, or by dragging and dropping them.
+- **＋ → Reference active file** adds a reference to the active editor's file and selected lines.
 - File references in messages and tool output (`path`, `path:line`, `path:line:col`) are clickable links.
 - Project instructions: when a chat starts, `AGENTS.md` (any capitalization) in the workspace root is loaded and sent as context.
 - Thinking is displayed, a context usage meter, and cumulative token usage.
@@ -36,7 +36,7 @@ This is an agent chat extension for Visual Studio 2022. It connects to any OpenA
 - Approval cards: **Allow once**, **Allow for this chat** (for the exact same call only), or **Reject**.
 - Approval modes for each chat:
   - **Normal** asks you.
-  - **Auto** asks a reviewer model to rate the risk of the call first. Only low-risk calls run without asking you.
+  - **Auto** asks a reviewer model to rate the risk of the call first. Low-risk calls run without asking you, and optionally medium-risk calls too.
   - **ALWAYS** allows every call that would ask.
 
   Denies from the permission policy apply in every mode.
@@ -107,6 +107,8 @@ The **default approval mode** setting selects the mode for new chats. Each chat 
 
 Auto mode uses a reviewer model. Its model, endpoint, API format, and timeout are set separately. Blank fields use the default profile. The reviewer sees your messages and the proposed call, but not tool results or keys. The default profile's key is reused only when the reviewer uses the same endpoint. Otherwise, save a key with **Set Reviewer API Key**. If the reviewer fails, you are asked as in Normal mode.
 
+The reviewer can also have a **reasoning effort**, sent as written (blank uses the provider default). **Prompt me for reviewer risk of** chooses which ratings ask you: medium and high (the default), or high only.
+
 ### Bash
 
 Bash is on by default and finds Git for Windows automatically. If it is installed in another location, set **Git Bash path** to the absolute path of its `bin\bash.exe`. The WSL `bash.exe` is not supported. The shell is NOT sandboxed and CAN PERFORM DANGEROUS COMMANDS.
@@ -153,6 +155,69 @@ Various configuration and history files are stored on your computer.
 - MCP OAuth, sampling, elicitation, prompts, and resources are not supported.
 - "Allow for this chat" grants last until Visual Studio closes or the chat is closed. They cannot be listed or revoked individually.
 - The bash tool is not sandboxed.
+
+## Releasing
+
+Releases are published on the [Releases](../../releases) page. Each one has a `v<version>` tag with `AigentStudio.vsix` attached.
+
+You need:
+
+- Visual Studio with the **Visual Studio extension development** workload.
+- The .NET 8 SDK or later, for the tests.
+- Python 3, for the version script.
+- The [GitHub CLI](https://cli.github.com/) (`gh`), signed in with `gh auth login`.
+
+Run these PowerShell commands from the repository root. Start on an up-to-date `main` with your work committed.
+
+1. **Set the new version.**
+
+   ```powershell
+   python scripts/bump_version.py
+   ```
+
+   This increases the last number, such as `0.1.3` to `0.1.4`. To choose the version, pass it as an argument: `python scripts/bump_version.py 0.2.0`. It must be higher than the current one, because Visual Studio only offers an upgrade when the version increases.
+
+   The script updates both places that hold the version:
+
+   - `src/AigentStudio/source.extension.vsixmanifest`: the `Version` attribute of `Identity`.
+   - `src/AigentStudio/Properties/AssemblyInfo.cs`: `AssemblyVersion` and `AssemblyFileVersion`, with a fourth number of `0`. The settings page shows this version.
+
+2. **Test.**
+
+   ```powershell
+   dotnet test test/AigentStudio.Core.Tests
+   ```
+
+3. **Build the VSIX.** The extension project needs Visual Studio's MSBuild; `dotnet build` cannot build it.
+
+   ```powershell
+   $msbuild = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -First 1
+   & $msbuild AigentStudio.sln -restore -t:Rebuild -p:Configuration=Release -p:DeployExtension=false
+   ```
+
+   The result is `src\AigentStudio\bin\Release\AigentStudio.vsix`. Install it and try it before you publish.
+
+4. **Commit and tag the version.** Set `$v` to the version that step 1 printed.
+
+   ```powershell
+   $v = "0.1.4"
+   git commit -am "Release $v"
+   git tag -a "v$v" -m "Aigent Studio v$v"
+   ```
+
+5. **Push the commit and the tag.**
+
+   ```powershell
+   git push --follow-tags
+   ```
+
+6. **Create the GitHub release** and attach the VSIX.
+
+   ```powershell
+   gh release create "v$v" src\AigentStudio\bin\Release\AigentStudio.vsix --verify-tag --title "Aigent Studio v$v" --generate-notes
+   ```
+
+   `--generate-notes` lists merged pull requests and links to the full list of changes. To write your own notes, replace it with `--notes "..."` or `--notes-file <file>`.
 
 ## License
 

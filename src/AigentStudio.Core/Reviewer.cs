@@ -148,6 +148,7 @@ Account for the user's intent and restrictions in the risk rating. Actions that 
                     ["json_schema"] = new JsonObject { ["name"] = "tool_assessment", ["strict"] = true, ["schema"] = AssessmentSchema() },
                 },
             };
+            if (route.ReasoningEffort.Length > 0) body["reasoning_effort"] = route.ReasoningEffort;
 
             // The reviewer timeout covers the whole request, including the stream.
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(route.TimeoutSeconds));

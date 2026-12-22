@@ -445,6 +445,13 @@ namespace AigentStudio.Core
                     Post(new JsonObject { ["type"] = "settingsSaved", ["revision"] = Json.Clone(message["revision"]) });
                     break;
 
+                case "displayPreferences":
+                    // These only affect rendering, so they save even while chats run.
+                    options.Settings.SaveDisplayPreferences(message["preferences"] as JsonObject ?? throw new ConfigurationException("Invalid display preferences."));
+                    RefreshAuthorization();
+                    await SendStateAsync();
+                    break;
+
                 case "setApiKey":
                     await SetApiKeyAsync(Json.Str(message, "profileId"), Json.Str(message, "value"));
                     break;
@@ -469,8 +476,8 @@ namespace AigentStudio.Core
                     OpenFileReference(message);
                     break;
 
-                case "addSelection":
-                    await AddSelectionAsync(chatId);
+                case "activeFileRequest":
+                    await SendActiveFileAsync(Json.Str(message, "requestId"));
                     break;
 
                 case "openSettingsFile":
@@ -512,19 +519,22 @@ namespace AigentStudio.Core
         }
 
         /// <summary>
-        /// Adds a reference to the active editor's file and selected lines to a chat's draft (the composer's Add
-        /// selection button). Reports a notice when no file editor is active.
+        /// Answers the composer's add menu with a reference to the active editor's file and selected lines, or with why
+        /// there is none. The UI inserts the reference itself, and matches the reply to its request by ID.
         /// </summary>
-        private async Task AddSelectionAsync(string chatId)
+        private async Task SendActiveFileAsync(string? requestId)
         {
+            if (requestId == null) return;
             var selection = await env.GetEditorSelectionAsync();
-            if (selection == null || string.IsNullOrEmpty(selection.Path))
+            var reply = new JsonObject { ["type"] = "activeFile", ["requestId"] = requestId };
+            if (selection == null || string.IsNullOrEmpty(selection.Path)) reply["unavailable"] = "Open a file in the editor first.";
+            else
             {
-                Notice("Open a file in the editor to add a reference to it.", false, chatId);
-                return;
+                reply["text"] = FileLinks.Format(selection, env.WorkspaceRoot);
+                reply["name"] = Path.GetFileName(selection.Path);
             }
 
-            Post(new JsonObject { ["type"] = "insertText", ["sessionId"] = chatId, ["text"] = FileLinks.Format(selection, env.WorkspaceRoot) });
+            Post(reply);
         }
 
         /// <summary>Discards a chat's shell. A running Bash call ends as closed; the next call starts a fresh shell.</summary>
@@ -987,7 +997,8 @@ namespace AigentStudio.Core
             var servers = McpSources();
             if (!builtins && servers.Count == 0) return (new SelectedToolRegistry(new EmptyToolRegistry(), turn.EnabledTools), null);
             var authorizer = approvals.ForTurn(chat.Session.Id, turn.Id, () => defaultPermissionMode,
-                (call, cancellation, onProgress) => ReviewAsync(chat.Session, call, cancellation, onProgress));
+                (call, cancellation, onProgress) => ReviewAsync(chat.Session, call, cancellation, onProgress),
+                () => options.Settings.Read().Settings.ReviewerPromptRisk);
             var timeoutMs = request.RequestTimeoutSeconds * 1000;
             var registries = new List<IToolRegistry>();
 

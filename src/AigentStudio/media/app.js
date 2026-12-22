@@ -33,6 +33,10 @@
   // chosen or sent carries over to chats without a draft of their own, such as new chats.
   let selectedTools, toolPicker, lastTools = saved.lastTools;
 
+  // The open add menu, if any, and the settings that save on their own, even while chats run.
+  let attachMenu;
+  const DISPLAY_PREFERENCES = ['expandDetails', 'collapseDetailsOnComplete', 'showOtherWorkspaceChats'];
+
   /** An empty draft for a chat that has none yet: no text or images, and the last tool selection. */
   function newDraft() { return { text: '', images: [], ...(lastTools === undefined ? {} : { enabledTools: [...lastTools] }) }; }
 
@@ -133,7 +137,7 @@
     attachments = draft.images || [];
     selectedTools = draft.enabledTools;
     renderAttachments();
-    $('toolsButton').textContent = toolSelectionLabel(selectedTools);
+    renderToolsButton();
   }
 
   // ----- Images and references in the composer -----
@@ -201,6 +205,40 @@
     prompt.selectionStart = prompt.selectionEnd = before.length + insert.length;
     prompt.focus();
     saveDraft();
+  }
+
+  /** Shows the add menu's file item as loading, available with the file's name, or unavailable with a reason. */
+  function renderReferenceItem(reference) {
+    const item = $('referenceFile'), detail = reference?.name || reference?.unavailable;
+    item.replaceChildren('Reference active file');
+    item.disabled = !reference?.text;
+    item.title = reference?.text ? `Insert ${reference.text}` : reference?.unavailable || '';
+    if (detail) item.append(el('span', 'hint', ` · ${detail}`));
+  }
+
+  /** Opens the add menu above its button and asks the host which file is active. */
+  function openAttachMenu() {
+    if ($('attachButton').disabled) return;
+    attachMenu = { requestId: crypto.randomUUID() };
+    renderReferenceItem(undefined);
+    postChat('activeFileRequest', { requestId: attachMenu.requestId });
+
+    // Anchor the menu's bottom-left corner just above the button.
+    $('attachMenu').hidden = false;
+    const area = $('composerArea').getBoundingClientRect(), button = $('attachButton').getBoundingClientRect();
+    $('attachMenu').style.left = `${button.left - area.left}px`;
+    $('attachMenu').style.bottom = `${area.bottom - button.top + 4}px`;
+    $('attachButton').setAttribute('aria-expanded', 'true');
+    $('attachImage').focus();
+  }
+
+  /** Hides the add menu and optionally returns keyboard focus to its button. */
+  function closeAttachMenu(restoreFocus = true) {
+    if (!attachMenu) return;
+    attachMenu = undefined;
+    $('attachMenu').hidden = true;
+    $('attachButton').setAttribute('aria-expanded', 'false');
+    if (restoreFocus) $('attachButton').focus();
   }
 
   // ----- Message rendering -----
@@ -455,12 +493,16 @@
     $('sendButton').hidden = !!state?.running; $('stopButton').hidden = !state?.running;
     $('sendButton').disabled = busy; $('prompt').disabled = !!(state?.running || submitting);
     $('attachButton').disabled = !!(state?.running || submitting);
+    if ($('attachButton').disabled) closeAttachMenu(false);
     $('toolsButton').disabled = !!(state?.running || submitting);
     $('attachments').querySelectorAll('button').forEach(button => { button.disabled = !!(state?.running || submitting); });
     for (const id of ['modelSelector', 'effortSelector']) $(id).disabled = busy;
     document.querySelectorAll('.fork-button').forEach(button => { button.disabled = busy; });
     for (const id of ['newButton', 'renameButton', 'closeChat']) $(id).disabled = submitting || settingsSaving;
-    document.querySelectorAll('#settingsForm input, #settingsForm select, #settingsForm textarea, #settingsForm button').forEach(field => { field.disabled = anyRunning || submitting; });
+    document.querySelectorAll('#settingsForm input, #settingsForm select, #settingsForm textarea, #settingsForm button').forEach(field => {
+      // Display preferences stay editable because they never affect running requests.
+      field.disabled = !DISPLAY_PREFERENCES.includes(field.name) && (anyRunning || submitting);
+    });
     $('removeProfile').disabled = anyRunning || submitting || settingsSaving || profileDrafts.length < 2;
 
     // History rows refresh as submissions and saves start or finish.
@@ -585,6 +627,16 @@
     return selection === undefined || selection === null ? 'Tools: All' : selection.length ? `Tools: ${selection.length}` : 'Tools: Off';
   }
 
+  /**
+   * Shows the draft's tool selection on the composer button. The caption stays "Tools"; the tooltip names the
+   * selection, and data-state marks a restricted one.
+   */
+  function renderToolsButton() {
+    const button = $('toolsButton');
+    button.title = `Tools for your next message: ${toolSelectionLabel(selectedTools).replace('Tools: ', '')}`;
+    button.dataset.state = selectedTools === undefined || selectedTools === null ? 'all' : selectedTools.length ? 'some' : 'off';
+  }
+
   /** Hides the tool picker and returns focus to the button that opened it. */
   function closeToolPicker() {
     if (!toolPicker) return;
@@ -631,7 +683,7 @@
       if (button) button.textContent = toolSelectionLabel(selection);
     } else {
       selectedTools = lastTools = selection;
-      $('toolsButton').textContent = toolSelectionLabel(selection);
+      renderToolsButton();
       saveDraft();
     }
     renderToolPicker();
@@ -757,11 +809,12 @@
     container.hidden = !container.childElementCount;
   }
 
-  /** Shows the selected chat's approval mode; ALWAYS is highlighted because it allows every ask. */
+  /** Shows the selected chat's approval mode; Auto and ALWAYS are highlighted on the control. */
   function renderPermissionMode() {
     const select = $('chatPermissionMode');
     select.value = state?.permissionMode || 'normal';
-    select.dataset.mode = select.value;
+    $('permissionControl').dataset.mode = select.value;
+    $('permissionControl').title = `Approval mode for this chat: ${select.options[select.selectedIndex]?.dataset.label}`;
   }
 
   // ----- Model selection -----
@@ -786,7 +839,14 @@
     const profile = activeProfile();
     selectOptions($('modelSelector'), profiles().map(p => [p.id, p.name]), profile.id);
     selectOptions($('effortSelector'), ['off', ...profile.supportedReasoningEfforts].map(value => [value, effortLabel(value)]), state.activeEffort ?? profile.reasoningEffort);
-    $('effortSelector').hidden = !profile.supportedReasoningEfforts.length;
+
+    // Captions show the current choices; tooltips name what each choice controls.
+    const effort = effortLabel($('effortSelector').value);
+    $('modelCaption').textContent = profile.name;
+    $('effortCaption').textContent = effort;
+    $('modelSelector').title = `Model profile for this chat: ${profile.name}`;
+    $('effortSelector').title = `Reasoning effort for this chat: ${effort}`;
+    $('effortControl').hidden = !profile.supportedReasoningEfforts.length;
   }
 
   // ----- Settings form -----
@@ -890,7 +950,7 @@
       // Shared options.
       for (const key of ['expandDetails', 'collapseDetailsOnComplete', 'showOtherWorkspaceChats']) settings[key] = form.elements.namedItem(key).checked;
       for (const key of ['maxIterations', 'requestTimeoutSeconds', 'maxToolResultChars', 'reviewerTimeoutSeconds']) settings[key] = number(key);
-      for (const key of ['systemPrompt', 'permissionMode', 'reviewerModel', 'reviewerEndpointUrl', 'reviewerApiMode', 'bashPath']) settings[key] = values.get(key);
+      for (const key of ['systemPrompt', 'permissionMode', 'reviewerModel', 'reviewerEndpointUrl', 'reviewerApiMode', 'reviewerReasoningEffort', 'reviewerPromptRisk', 'bashPath']) settings[key] = values.get(key);
       settings.bashEnabled = form.elements.namedItem('bashEnabled').checked;
       settings.permission = JSON.parse(values.get('permission'));
       const mcp = JSON.parse(values.get('mcpServers') || '{"mcpServers":{}}');
@@ -951,11 +1011,30 @@
   });
   $('composer').addEventListener('dragover', event => event.preventDefault());
   $('composer').addEventListener('drop', event => { event.preventDefault(); void addImages(event.dataTransfer.files); });
-  $('attachButton').addEventListener('click', () => $('imageFiles').click());
-  $('imageFiles').addEventListener('change', event => { void addImages(event.target.files); event.target.value = ''; });
+  // The add menu chooses between attaching images and referencing the active editor file.
+  $('attachButton').addEventListener('click', () => attachMenu ? closeAttachMenu() : openAttachMenu());
+  $('attachImage').addEventListener('click', () => { closeAttachMenu(false); $('imageFiles').click(); });
+  $('referenceFile').addEventListener('click', () => {
+    const text = attachMenu?.reference?.text;
+    closeAttachMenu(false);
+    if (text && !$('prompt').disabled) insertIntoPrompt(text);
+  });
 
-  // The host answers with an insertText message that holds a reference to the editor's file and selected lines.
-  $('addSelectionButton').addEventListener('click', () => postChat('addSelection'));
+  // Arrow keys move between enabled items; Escape, Tab, and clicks elsewhere leave the menu.
+  $('attachMenu').addEventListener('keydown', event => {
+    const items = Array.from($('attachMenu').querySelectorAll('button:not(:disabled)'));
+    const index = items.indexOf(document.activeElement);
+    if (event.key === 'Escape') { event.preventDefault(); closeAttachMenu(); }
+    else if (event.key === 'Tab') closeAttachMenu(false);
+    else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      items[(index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+    }
+  });
+  document.addEventListener('mousedown', event => {
+    if (attachMenu && !$('attachMenu').contains(event.target) && !$('attachButton').contains(event.target)) closeAttachMenu(false);
+  });
+  $('imageFiles').addEventListener('change', event => { void addImages(event.target.files); event.target.value = ''; });
   $('prompt').addEventListener('keydown', event => {
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); $('composer').requestSubmit(); }
   });
@@ -1006,6 +1085,17 @@
     if (url) post('openLink', { url });
   });
 
+  // Display preferences save on their own, so a run or an invalid edit elsewhere in the form cannot block them.
+  for (const name of DISPLAY_PREFERENCES) {
+    const field = $('settingsForm').elements.namedItem(name);
+    const savePreference = event => {
+      event.stopPropagation();
+      if (event.type === 'change' && state) post('displayPreferences', { preferences: { [name]: field.checked } });
+    };
+    field.addEventListener('input', savePreference);
+    field.addEventListener('change', savePreference);
+  }
+
   // Settings: key fields are not settings, so they do not trigger saves.
   const isKeyField = event => event.target.id === 'apiKey' || event.target.id === 'reviewerKey';
   $('settingsForm').addEventListener('input', event => { if (!isKeyField(event)) saveSettingsForm(); });
@@ -1037,19 +1127,20 @@
   $('effortSelector').addEventListener('change', () => { selectionPending = true; renderRunning(); postChat('modelSelection', { profileId: activeProfile().id, effort: $('effortSelector').value }); });
 
   // The approval mode can change at any time, including while a turn waits for approval.
-  $('chatPermissionMode').addEventListener('change', () => { $('chatPermissionMode').dataset.mode = $('chatPermissionMode').value; postChat('permissionMode', { mode: $('chatPermissionMode').value }); });
+  $('chatPermissionMode').addEventListener('change', () => { $('permissionControl').dataset.mode = $('chatPermissionMode').value; postChat('permissionMode', { mode: $('chatPermissionMode').value }); });
 
   // ----- Host messages -----
 
   function onState(message) {
     const changedSession = state && state.session.id !== message.session.id;
     const firstMismatch = !state && saved.sessionId && saved.sessionId !== message.session.id;
-    if (changedSession) { saveDraft(); finishRename(false); closeToolPicker(); }
+    if (changedSession) { saveDraft(); finishRename(false); closeToolPicker(); closeAttachMenu(false); }
     const firstState = !state;
     state = message; submitting = false; selectionPending = false;
     if (changedSession || firstMismatch || firstState) { restoreDraft(state.session.id); saveDraft(); }
     if (page !== 'settings' && !settingsDirty) populateSettings(state.settings);
     if (profileDrafts.length) renderKeyStatus();
+    for (const name of DISPLAY_PREFERENCES) $('settingsForm').elements.namedItem(name).checked = !!state.settings[name];
 
     // Configuration problems stay visible until fixed.
     const problems = [...(state.settingsProblems || []), ...(state.permissionDiagnostics ? [`Tools disabled: ${state.permissionDiagnostics}`] : [])];
@@ -1090,14 +1181,11 @@
         saveDraft();
         break;
       }
-      case 'insertText':
-        // A reference for another chat joins the end of that chat's draft.
-        if (message.sessionId === state?.session.id) { setPage('chat', true); insertIntoPrompt(message.text); }
-        else if (!deletedChats.has(message.sessionId)) {
-          const draft = drafts.get(message.sessionId) || newDraft();
-          drafts.set(message.sessionId, { ...draft, text: draft.text ? `${draft.text} ${message.text} ` : `${message.text} ` });
-          saveDraft();
-        }
+      case 'activeFile':
+        // Replies to an earlier opening of the menu are ignored.
+        if (!attachMenu || message.requestId !== attachMenu.requestId) break;
+        attachMenu.reference = { text: message.text, name: message.name, unavailable: message.unavailable };
+        renderReferenceItem(attachMenu.reference);
         break;
       case 'fileChanges':
         if (state && state.session.id === message.sessionId) { state.fileChanges = message.files; renderFileChanges(); }

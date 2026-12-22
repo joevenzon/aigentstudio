@@ -58,6 +58,8 @@ namespace AigentStudio.Core.Tests
         [InlineData("""{"reviewerApiMode":"unknown"}""", "reviewer API mode")]
         [InlineData("""{"reviewerEndpointUrl":"file:///bad"}""", "Endpoint")]
         [InlineData("""{"reviewerModel":false}""", "reviewerModel")]
+        [InlineData("""{"reviewerReasoningEffort":"two words"}""", "reasoning effort")]
+        [InlineData("""{"reviewerPromptRisk":"low"}""", "prompt risk")]
         public void StrictValidationRejectsInvalidValuesAndLenientReadingFallsBack(string patch, string message)
         {
             Assert.Contains(message, Assert.Throws<ConfigurationException>(() => SettingsRules.Parse(With(patch), true)).Message);
@@ -93,6 +95,30 @@ namespace AigentStudio.Core.Tests
                 var snapshot = store.Read();
                 Assert.Single(snapshot.Problems);
                 Assert.Equal(25, snapshot.Settings.MaxIterations);
+            }
+            finally { Directory.Delete(directory, true); }
+        }
+
+        [Fact]
+        public void DisplayPreferencesSaveAloneAndNeverOverwriteInvalidValues()
+        {
+            var directory = TestData.TempDirectory();
+            try
+            {
+                var store = new SettingsStore(Path.Combine(directory, "settings.json"));
+                store.Save(With("""{"maxIterations":7}"""));
+                store.SaveDisplayPreferences(TestData.Obj("""{"expandDetails":true}"""));
+                Assert.Equal((true, 7), (store.Read().Settings.ExpandDetails, store.Read().Settings.MaxIterations));
+
+                // Other keys and non-booleans are refused.
+                Assert.Throws<ConfigurationException>(() => store.SaveDisplayPreferences(TestData.Obj("""{"maxIterations":true}""")));
+                Assert.Throws<ConfigurationException>(() => store.SaveDisplayPreferences(TestData.Obj("""{"expandDetails":"yes"}""")));
+
+                // An invalid value elsewhere in the file blocks the save and stays as written.
+                var invalid = With("""{"maxIterations":0}""").ToJsonString();
+                File.WriteAllText(store.Path, invalid);
+                Assert.Throws<ConfigurationException>(() => store.SaveDisplayPreferences(TestData.Obj("""{"expandDetails":true}""")));
+                Assert.Equal(invalid, File.ReadAllText(store.Path));
             }
             finally { Directory.Delete(directory, true); }
         }
